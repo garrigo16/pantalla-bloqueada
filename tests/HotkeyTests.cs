@@ -65,27 +65,37 @@ internal static class HotkeyTests
         var ns = PokemonPinballEngine.PinballNs;
         var ruby = PokemonPinballEngine.JvppbPort;
         var mgba = PokemonPinballEngine.Mgba;
-        Check(PinballNativeHost.PokemonInput(Key.LeftCtrl, ns) == Key.Z && PinballNativeHost.PokemonInput(Key.RightCtrl, ns) == Key.X &&
-            PinballNativeHost.PokemonInput(Key.Space, ns) == Key.Space && PinballNativeHost.PokemonInput(Key.F11, ns) == Key.None,
+        var original = PokemonPinballTitle.Original;
+        var advance = PokemonPinballTitle.RubySapphire;
+        Check(PinballNativeHost.PokemonInput(Key.LeftCtrl, ns, original) == Key.Z &&
+            PinballNativeHost.PokemonInput(Key.RightCtrl, ns, original) == Key.X &&
+            PinballNativeHost.PokemonInput(Key.Space, ns, original) == Key.Space,
             "Pinball NS conserva los dos Ctrl y Espacio dentro de la ventana de la simulación");
-        Check(PinballNativeHost.PokemonInput(Key.LeftCtrl, ruby) == Key.LeftCtrl &&
-            PinballNativeHost.PokemonInput(Key.RightCtrl, ruby) == Key.RightCtrl &&
-            PinballNativeHost.PokemonInput(Key.Space, mgba) == Key.X,
-            "Rubí y Zafiro y las ediciones originales conservan los controles de Drifft Analyzer");
-        Check(PinballNativeHost.PokemonInput(Key.Enter, mgba) == Key.X &&
-            PinballNativeHost.PokemonInput(Key.P, mgba) == Key.Enter &&
-            PinballNativeHost.PokemonInput(Key.Back, mgba) == Key.Z &&
-            PinballNativeHost.PokemonInput(Key.Tab, mgba) == Key.Back,
-            "Las ediciones europeas permiten confirmar, pausar, volver y pulsar Select con el teclado");
-        Check(PinballNativeHost.PokemonInput(Key.Enter, ns) == Key.X && PinballNativeHost.PokemonInput(Key.P, ns) == Key.Enter &&
-            PinballNativeHost.PokemonInput(Key.Enter, ruby) == Key.Enter && PinballNativeHost.PokemonInput(Key.P, ruby) == Key.Escape &&
-            PinballNativeHost.PokemonInput(Key.Back, ruby) == Key.Escape,
+        Check(PinballNativeHost.PokemonInput(Key.LeftCtrl, ruby, advance) == Key.LeftCtrl &&
+            PinballNativeHost.PokemonInput(Key.RightCtrl, ruby, advance) == Key.RightCtrl,
+            "El port de Rubí y Zafiro conserva los dos Ctrl");
+        Check(PinballNativeHost.PokemonInput(Key.Enter, ns, original) == Key.X &&
+            PinballNativeHost.PokemonInput(Key.P, ns, original) == Key.Enter &&
+            PinballNativeHost.PokemonInput(Key.Enter, ruby, advance) == Key.Enter &&
+            PinballNativeHost.PokemonInput(Key.P, ruby, advance) == Key.Escape &&
+            PinballNativeHost.PokemonInput(Key.Back, ruby, advance) == Key.Escape,
             "Ambos ports usan sus botones correctos para los menús de PC");
+        foreach (var game in new[] { original, advance })
+            Check(MgbaKeyboard.Translate(Key.LeftCtrl, game) == Key.F18 &&
+                MgbaKeyboard.Translate(Key.Space, game) == Key.F13 && MgbaKeyboard.Translate(Key.Enter, game) == Key.F13 &&
+                MgbaKeyboard.Translate(Key.P, game) == Key.F15 && MgbaKeyboard.Translate(Key.Back, game) == Key.F14,
+                "Perfil europeo de Ctrl, Espacio, Enter, P y Retroceso para " + game);
+        Check(MgbaKeyboard.Translate(Key.Q, original) == Key.F14 && MgbaKeyboard.Translate(Key.E, original) == Key.F20 &&
+            MgbaKeyboard.Translate(Key.Tab, original) == Key.F16 && MgbaKeyboard.Translate(Key.Q, advance) == Key.F22 &&
+            MgbaKeyboard.Translate(Key.E, advance) == Key.F21, "La inclinación usa los botones adecuados en cada juego");
         foreach (var engine in new[] { mgba, ns, ruby })
         {
-            var flipper = PinballNativeHost.PokemonInput(Key.RightCtrl, engine);
-            var arrow = PinballNativeHost.PokemonInput(Key.Right, engine);
-            Check(arrow == flipper && PinballNativeHost.PokemonInput(Key.D, engine) == Key.Right,
+            foreach (var unused in new[] { Key.X, Key.Z, Key.A, Key.S, Key.F5, Key.F11, Key.F13 })
+                Check(PinballNativeHost.PokemonInput(unused, engine, original) == Key.None,
+                    "Se ignora la tecla del motor " + unused + " en " + engine);
+            var flipper = PinballNativeHost.PokemonInput(Key.RightCtrl, engine, original);
+            var arrow = PinballNativeHost.PokemonInput(Key.Right, engine, original);
+            Check(arrow == flipper && PinballNativeHost.PokemonInput(Key.D, engine, original) == (engine == mgba ? Key.F17 : Key.Right),
                 "Flecha derecha y Ctrl derecho accionan la palanca, y D mueve a la derecha en " + engine);
             var input = new Dictionary<Key, Key>();
             bool repeat = false;
@@ -95,6 +105,7 @@ internal static class HotkeyTests
                 PinballNativeHost.ChangeKeyState(input, Key.Right, arrow, false, ref repeat) == flipper && input.Count == 0,
                 "La palanca derecha sigue pulsada hasta soltar ambas teclas en " + engine);
         }
+        CheckMgbaProfile();
         Check(PokemonPinballRom.Identify("24c693b8048594e2bf61ec1dc2182e75d81e532d", PokemonPinballTitle.Original) == mgba &&
             PokemonPinballRom.Identify("b8b7881eaa9856b5ada99078ad1053d31cb79827", PokemonPinballTitle.RubySapphire) == mgba,
             "Reconoce las dos ROMs europeas para jugarlas en español");
@@ -121,6 +132,28 @@ internal static class HotkeyTests
         }
         finally { File.Delete(fixture); }
     }
+    private static void CheckMgbaProfile()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "Drifft-Perfil-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string file = Path.Combine(directory, "config.ini");
+        try
+        {
+            File.WriteAllText(file, "[sdl]\nmute=1\n[gba.input.SDLK]\nkeyA=120\nkeyB=122\n[gba.input.SDLB]\nkeyA=0\n");
+            MgbaKeyboard.Configure(directory);
+            string configured = File.ReadAllText(file);
+            Check(configured.Contains("[sdl]\nmute=1\n") && configured.Contains("[gba.input.SDLB]\nkeyA=0\n"),
+                "El perfil conserva las opciones y la configuración del mando");
+            Check(!configured.Contains("keyA=120") && !configured.Contains("keyB=122") &&
+                configured.Split(new[] { "[gba.input.SDLK]" }, StringSplitOptions.None).Length == 2 &&
+                configured.Contains("keyA=1073741928") && configured.Contains("keyLeft=1073741933"),
+                "Se sustituyen las teclas anteriores por un único perfil SDL válido");
+            MgbaKeyboard.Configure(directory);
+            Check(File.ReadAllText(file) == configured, "Abrir de nuevo conserva el mismo perfil");
+        }
+        finally { File.Delete(file); Directory.Delete(directory); }
+    }
+
     [STAThread]
     private static int Main()
     {

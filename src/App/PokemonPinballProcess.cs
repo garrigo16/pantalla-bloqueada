@@ -81,6 +81,7 @@ internal static class PokemonPinballProcess
         string directory = Path.GetDirectoryName(executable);
         var portable = Path.Combine(directory, "portable.ini");
         if (!File.Exists(portable)) File.WriteAllText(portable, "");
+        MgbaKeyboard.Configure(directory);
         // mGBA SDL separa el directorio de guardado por barras normales.
         var info = Start(executable, "-3 -C mute=1 -C volume=0 \"" + rom.Replace('\\', '/') + "\"");
         info.EnvironmentVariables["SDL_AUDIODRIVER"] = "dummy";

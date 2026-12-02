@@ -116,7 +116,7 @@ internal static class PokemonPinballView
         AutomationProperties.SetItemStatus(button, selected ? "Seleccionado" : "");
     }
 
-    internal static Border Controls()
+    internal static Border Controls(PokemonPinballTitle title)
     {
         var controls = new StackPanel();
         var shortcuts = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center };
@@ -131,6 +131,13 @@ internal static class PokemonPinballView
             Text = "Menús   ↑ ↓ ← D  Moverse   ·   Enter  Confirmar   ·   Retroceso  Volver",
             FontSize = 13, Foreground = MutedInk, TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Center, Margin = new Thickness(4, 5, 4, 2)
+        });
+        controls.Children.Add(new TextBlock
+        {
+            Text = title == PokemonPinballTitle.Original ? "Inclinar la mesa   Q  Izquierda   ·   E  Derecha   ·   Tab  Arriba" :
+                "Inclinar la mesa   Q  Izquierda   ·   E  Derecha",
+            FontSize = 13, Foreground = MutedInk, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(4, 1, 4, 2)
         });
         var legend = new Border
         {

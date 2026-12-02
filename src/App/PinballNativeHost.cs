@@ -16,6 +16,7 @@ internal sealed class PinballNativeHost : HwndHost
     private readonly Func<IntPtr, ProcessStartInfo> startInfo;
     private readonly string statusPath;
     private readonly PokemonPinballEngine? pokemonEngine;
+    private readonly PokemonPinballTitle pokemonTitle;
     private readonly Dictionary<Key, Key> pressed = new Dictionary<Key, Key>();
     private IntPtr handle, child, job;
     private int childWidth, childHeight;
@@ -40,15 +41,18 @@ internal sealed class PinballNativeHost : HwndHost
         startInfo = delegate(IntPtr parent) { return CatStartInfo(files, parent); };
         statusPath = files.Status;
     }
-    internal PinballNativeHost(ProcessStartInfo info, PokemonPinballEngine engine)
+    internal PinballNativeHost(ProcessStartInfo info, PokemonPinballEngine engine, PokemonPinballTitle title)
     {
         startInfo = delegate { return info; };
         pokemonEngine = engine;
+        pokemonTitle = title;
         Focusable = false;
     }
     protected override HandleRef BuildWindowCore(HandleRef parent)
     {
-        handle = CreateWindowEx(0, "static", "", 0x56000004, 0, 0, 440, 860, parent.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+        int style = 0x56000004;
+        if (pokemonEngine.HasValue) style |= 0x08000000; // WS_DISABLED
+        handle = CreateWindowEx(0, "static", "", style, 0, 0, 440, 860, parent.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
         if (handle == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         try
         {
@@ -78,6 +82,7 @@ internal sealed class PinballNativeHost : HwndHost
         if (stopping || handle == IntPtr.Zero || process == null || process.HasExited) return;
         if (child == IntPtr.Zero)
         {
+            bool gameWasForeground = false;
             child = GetWindow(handle, 5);
             if (child == IntPtr.Zero)
             {
@@ -91,7 +96,7 @@ internal sealed class PinballNativeHost : HwndHost
                 {
                     long style = GetStyle(child).ToInt64();
                     long embeddedStyle = (style & ~0x80c40000L) | 0x56000000L;
-                    if (pokemonEngine.HasValue) embeddedStyle |= 0x08000000L; // El teclado permanece en la ventana de simulación.
+                    gameWasForeground = Native.GetForegroundWindow() == child;
                     SetStyle(child, new IntPtr(embeddedStyle));
                     SetParent(child, handle);
                     if (GetParent(child) != handle) { child = IntPtr.Zero; return; }
@@ -99,8 +104,19 @@ internal sealed class PinballNativeHost : HwndHost
             }
             if (child != IntPtr.Zero)
             {
-                ShowWindow(child, pokemonEngine.HasValue ? 4 : 5);
-                if (!pokemonEngine.HasValue) SetFocus(child);
+                if (pokemonEngine.HasValue)
+                {
+                    EnableWindow(child, false);
+                    ShowWindow(child, 4); // SW_SHOWNOACTIVATE
+                    var owner = Window.GetWindow(this);
+                    if (owner != null && gameWasForeground) owner.Activate();
+                    if (owner != null && owner.IsActive) owner.Focus();
+                }
+                else
+                {
+                    ShowWindow(child, 5);
+                    SetFocus(child);
+                }
             }
         }
         if (child != IntPtr.Zero)
@@ -119,7 +135,7 @@ internal sealed class PinballNativeHost : HwndHost
     internal void Forward(Key input, bool down, bool repeat)
     {
         if (child == IntPtr.Zero || stopping) return;
-        Key key = pokemonEngine.HasValue ? PokemonInput(input, pokemonEngine.Value) : input;
+        Key key = pokemonEngine.HasValue ? PokemonInput(input, pokemonEngine.Value, pokemonTitle) : input;
         if (pokemonEngine.HasValue) repeat = false;
         key = ChangeKeyState(pressed, input, key, down, ref repeat);
         if (key != Key.None) SendKey(key, down, repeat);
@@ -152,32 +168,22 @@ internal sealed class PinballNativeHost : HwndHost
         if (!down) flags |= 1L << 31;
         PostMessage(child, down ? 0x0100u : 0x0101u, new IntPtr(vk), new IntPtr(flags));
     }
-    internal static Key PokemonInput(Key key, PokemonPinballEngine engine)
+    internal static Key PokemonInput(Key key, PokemonPinballEngine engine, PokemonPinballTitle title)
     {
-        if (key == Key.LeftCtrl) return engine == PokemonPinballEngine.Mgba ? Key.Left :
-            engine == PokemonPinballEngine.JvppbPort ? Key.LeftCtrl : Key.Z;
-        if (key == Key.RightCtrl || key == Key.Right) return engine == PokemonPinballEngine.JvppbPort ? Key.RightCtrl : Key.X;
-        if (key == Key.D) return Key.Right;
-        if (engine == PokemonPinballEngine.JvppbPort)
-        {
-            if (key == Key.P || key == Key.Back) return Key.Escape;
-        }
-        else
-        {
-            if (key == Key.Enter) return Key.X;
-            if (key == Key.P) return Key.Enter;
-            if (engine == PokemonPinballEngine.Mgba)
-            {
-                if (key == Key.Space) return Key.X;
-                if (key == Key.Back) return Key.Z;
-                if (key == Key.Tab) return Key.Back; // Select.
-            }
-        }
+        if (engine == PokemonPinballEngine.Mgba) return MgbaKeyboard.Translate(key, title);
+        bool ruby = engine == PokemonPinballEngine.JvppbPort;
         switch (key)
         {
-            case Key.Space: case Key.Enter: case Key.Up: case Key.Down: case Key.Left:
-            case Key.C: case Key.V: case Key.T: case Key.X: case Key.Z: case Key.A: case Key.S: case Key.Back: case Key.Tab:
-            case Key.F5: case Key.F8: case Key.F9: case Key.F10: return key;
+            case Key.LeftCtrl: return ruby ? Key.LeftCtrl : Key.Z;
+            case Key.RightCtrl: case Key.Right: return ruby ? Key.RightCtrl : Key.X;
+            case Key.D: return Key.Right;
+            case Key.P: return ruby ? Key.Escape : Key.Enter;
+            case Key.Back: return ruby ? Key.Escape : Key.Back;
+            case Key.Enter: return ruby ? Key.Enter : Key.X;
+            case Key.Q: return ruby ? Key.X : Key.C;
+            case Key.E: return ruby ? Key.OemPeriod : Key.V;
+            case Key.Tab: return ruby ? Key.None : Key.Tab;
+            case Key.Space: case Key.Up: case Key.Down: case Key.Left: return key;
             default: return Key.None;
         }
     }
@@ -247,6 +253,7 @@ internal sealed class PinballNativeHost : HwndHost
     [DllImport("user32.dll")] private static extern IntPtr SetParent(IntPtr child, IntPtr parent);
     [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr child);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int command);
+    [DllImport("user32.dll")] private static extern bool EnableWindow(IntPtr hwnd, bool enabled);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetLong64(IntPtr hwnd, int index);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetLong32(IntPtr hwnd, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetLong64(IntPtr hwnd, int index, IntPtr value);

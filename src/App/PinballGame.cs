@@ -52,7 +52,7 @@ internal sealed class PinballGame : IDisposable
                 message.Visibility = Visibility.Collapsed;
                 if (settings.Theme == AppTheme.Pokemon && controls == null)
                 {
-                    controls = PokemonPinballView.Controls();
+                    controls = PokemonPinballView.Controls(selected);
                     gameFrame.Children.Add(controls);
                     Resize(null, null);
                 }
@@ -90,6 +90,7 @@ internal sealed class PinballGame : IDisposable
         if (pokemon)
         {
             if (chooser == null) return;
+            selected = game;
             layer.Children.Remove(chooser);
             chooser = null;
         }
@@ -117,7 +118,7 @@ internal sealed class PinballGame : IDisposable
             var info = engine == PokemonPinballEngine.PinballNs
                 ? (await PinballNsPayload.PrepareAsync(rom, cancellation).ConfigureAwait(false)).StartInfo()
                 : await PokemonPinballProcess.PrepareAsync(engine.Value, rom, cancellation).ConfigureAwait(false);
-            return new Func<PinballNativeHost>(delegate { return new PinballNativeHost(info, engine.Value); });
+            return new Func<PinballNativeHost>(delegate { return new PinballNativeHost(info, engine.Value, game); });
         }, cancellation).ContinueWith(delegate(Task<Func<PinballNativeHost>> task)
         {
             Exception error = task.IsFaulted ? task.Exception.GetBaseException() : null;
