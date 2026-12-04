@@ -28,8 +28,8 @@ internal sealed partial class LunarScene
             Guest("0018", 32, 40, 1.5, 0, false, 8, 12, 8, 12), // pidgeot
             Guest("0019", 48, 40, 0.3, 0, false, 6, 4, 4, 4, 4, 4, 4), // rattata
             Guest("0020", 40, 48, 0.7, 0, false, 4, 6, 4, 4, 4, 4), // raticate
-            Guest("0023", 40, 48, 2.0, 0, false, 6, 6, 6, 6, 6, 6), // ekans
-            Guest("0024", 40, 56, 3.5, 0, false, 6, 6, 8, 6, 6, 6), // arbok
+            Guest("0023", 40, 48, 0.6, 0, false, 6, 6, 6, 6, 6, 6), // Ekans: estimated raised height
+            Guest("0024", 40, 56, 1.15, 0, false, 6, 6, 8, 6, 6, 6), // Arbok: estimated raised height
             Guest("0026", 40, 48, 0.8, 0, false, 8, 10, 8, 10), // raichu
             Guest("0029", 40, 48, 0.4, 0, false, 6, 4, 4, 4, 4, 4, 4), // nidoran-f
             Guest("0030", 24, 32, 0.8, 0, false, 6, 8, 6, 8), // nidorina

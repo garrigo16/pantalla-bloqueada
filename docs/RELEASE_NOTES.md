@@ -1,4 +1,3 @@
-# Drifft Analyzer 1.7.9
+# Drifft Analyzer 1.7.10
 
-- Ambos Pokémon Pinball usan el teclado de Drifft Analyzer con un perfil dedicado para mGBA. Se aplican las teclas de la leyenda, incluidos **Ctrl derecho** o **→** para la palanca derecha.
-- Añade **Q** y **E** a la leyenda para inclinar la mesa. **Tab** inclina hacia arriba en el pinball original.
+- Corrige la escala de Ekans y Arbok en el claro Pokémon. Su tamaño visible se calcula a partir de la altura de su postura enrollada.
