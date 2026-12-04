@@ -4,7 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 // Autor: Miquel Garrigo
-internal sealed class LunarBackdropMotion
+internal sealed partial class LunarBackdropMotion
 {
     private const int BreezeFrames = 17, WaterFrames = 28;
     private const double Turn = 2 * Math.PI;
@@ -33,9 +33,9 @@ internal sealed class LunarBackdropMotion
         bitmap.CopyPixels(pixels, width * 4, 0);
         RemovePaintedLights(pixels, width, height);
         baseImage = Freeze(pixels, width, height);
-        leftTree = CreatePatch(pixels, width, height, new Rect(47, 0, 169, 71), false);
-        rightTree = CreatePatch(pixels, width, height, new Rect(323, 0, 157, 83), false);
-        water = CreatePatch(pixels, width, height, new Rect(73, 125, 348, 50), true);
+        leftTree = CreateCanopy(pixels, width, height, new Rect(47, 0, 169, 71));
+        rightTree = CreateCanopy(pixels, width, height, new Rect(323, 0, 157, 83));
+        water = CreateWater(pixels, width, height);
     }
 
     private static void RemovePaintedLights(int[] pixels, int width, int height)
@@ -59,46 +59,45 @@ internal sealed class LunarBackdropMotion
         }
     }
 
-    private static Patch CreatePatch(int[] pixels, int width, int height, Rect area, bool isWater)
+    private static Patch CreateCanopy(int[] pixels, int width, int height, Rect area)
     {
         double sx = (double)width / LunarBackdrop.Width, sy = (double)height / LunarBackdrop.Height;
-        int left = (int)Math.Round(area.Left * sx), top = (int)Math.Round(area.Top * sy);
-        int columns = (int)Math.Round(area.Right * sx) - left, rows = (int)Math.Round(area.Bottom * sy) - top;
-        int count = isWater ? WaterFrames : BreezeFrames;
-        var patch = new Patch(new Rect(left / sx, top / sy, columns / sx, rows / sy), count);
+        var bounds = RasterBounds(area, sx, sy);
+        int columns = bounds.Width, rows = bounds.Height;
+        var patch = new Patch(SceneBounds(bounds, sx, sy), BreezeFrames);
         var frame = new int[columns * rows];
-        for (int step = 0; step < count; step++)
+        for (int step = 0; step < BreezeFrames; step++)
         {
-            double phase = Turn * step / count;
-            double sway = 2.0 * step / (count - 1) - 1;
+            double sway = 2.0 * step / (BreezeFrames - 1) - 1;
             for (int y = 0; y < rows; y++)
             {
-                double v = isWater ? 2.0 * y / (rows - 1) - 1 : (double)y / (rows - 1);
-                double wave = isWater ? Math.Sin(phase - y / sy * .22) : sway;
-                double shine = isWater ? 7.5 * Math.Sin(phase - y / sy * .16 + .7) : 0;
+                double v = (double)y / (rows - 1);
                 for (int x = 0; x < columns; x++)
                 {
                     double u = 2.0 * x / (columns - 1) - 1;
                     double weight = Math.Max(0, (1 - u * u) * (1 - v * v));
                     weight *= weight;
-                    double dx = wave * weight * (isWater ? 2.7 : 2.15);
-                    double dy = weight * (isWater ? wave * .26 : sway * (.7 + .25 * u));
-                    int px = Math.Max(0, Math.Min(width - 1, left + x + (int)Math.Round(dx * sx)));
-                    int py = Math.Max(0, Math.Min(height - 1, top + y + (int)Math.Round(dy * sy)));
-                    int colour = pixels[py * width + px];
-                    if (isWater)
-                    {
-                        // Modulate the existing highlights, strongest in the bright reflection.
-                        double reflection = Math.Min(1, Math.Max(0, (((colour >> 8) & 255) - 65) / 111.0));
-                        int light = (int)Math.Round(shine * reflection * weight);
-                        colour = Tint(colour, light);
-                    }
-                    frame[y * columns + x] = colour;
+                    double dx = sway * weight * 2.15;
+                    double dy = sway * weight * (.7 + .25 * u);
+                    int px = ClampCoordinate(bounds.X + x + (int)Math.Round(dx * sx), width);
+                    int py = ClampCoordinate(bounds.Y + y + (int)Math.Round(dy * sy), height);
+                    frame[y * columns + x] = pixels[py * width + px];
                 }
             }
             patch.Frames[step] = Freeze(frame, columns, rows);
         }
         return patch;
+    }
+
+    private static Int32Rect RasterBounds(Rect area, double sx, double sy)
+    {
+        int left = (int)Math.Round(area.Left * sx), top = (int)Math.Round(area.Top * sy);
+        return new Int32Rect(left, top, (int)Math.Round(area.Right * sx) - left, (int)Math.Round(area.Bottom * sy) - top);
+    }
+
+    private static Rect SceneBounds(Int32Rect bounds, double sx, double sy)
+    {
+        return new Rect(bounds.X / sx, bounds.Y / sy, bounds.Width / sx, bounds.Height / sy);
     }
 
     internal void Draw(DrawingContext dc, Rect view, double seconds)

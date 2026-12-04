@@ -17,7 +17,7 @@ internal sealed partial class LunarScene : FrameworkElement, IDisposable
     private sealed class Actor
     {
         internal LunarClip Clip;
-        internal double Meters, Size = 1, Offset;
+        internal double Meters, Size = 1, Offset, Lift, WingCycle;
         internal int StandingPixels;
         internal Point Position;
         internal bool Flip, FinePixels, ByWater;
@@ -301,20 +301,26 @@ internal sealed partial class LunarScene : FrameworkElement, IDisposable
         foreach (var leg in visitor.Legs)
         {
             if (elapsed >= leg.Duration) { elapsed -= leg.Duration; continue; }
-            var clip = visitor.Actor.Clip;
-            var pose = clip.At(leg.Direction, leg.Moving ? (clock - visitor.Start) % clip.Duration : 0);
-            Draw(dc, visitor.Actor, pose, leg.From + (leg.To - leg.From) * (elapsed / leg.Duration));
+            var actor = visitor.Actor;
+            double motion = clock - visitor.Start;
+            double cycle = actor.WingCycle > 0 ? actor.WingCycle : actor.Clip.Duration;
+            var pose = actor.Clip.At(leg.Direction, leg.Moving || actor.Lift > 0 ? motion % cycle : 0);
+            double lift = actor.Lift > 0 ? actor.Lift + 1.4 * Math.Sin(motion / 310) : 0;
+            Draw(dc, actor, pose, leg.From + (leg.To - leg.From) * (elapsed / leg.Duration), lift);
             break;
         }
     }
 
-    private static void Draw(DrawingContext dc, Actor actor, LunarFrame pose, Point point)
+    private static void Draw(DrawingContext dc, Actor actor, LunarFrame pose, Point point, double lift = 0)
     {
         if (pose == null) return;
         double scale = PixelsPerMeter * actor.Meters / actor.StandingPixels * actor.Size;
         double x = Math.Round(point.X), y = Math.Round(point.Y);
         double radius = Math.Round(pose.InkWidth * scale * .41);
+        if (lift > 0) dc.PushOpacity(.62);
         dc.DrawEllipse(Shadow, null, new Point(x, y - 2), radius, Math.Round(Math.Max(2, radius * .07)));
+        if (lift > 0) dc.Pop();
+        double bodyY = Math.Round(point.Y - lift);
         BitmapSource bitmap;
         if (actor.StillImages == null || !actor.StillImages.TryGetValue(pose, out bitmap))
         {
@@ -322,7 +328,7 @@ internal sealed partial class LunarScene : FrameworkElement, IDisposable
             if (actor.StillImages != null) actor.StillImages.Add(pose, bitmap);
         }
         if (actor.Flip) dc.PushTransform(new ScaleTransform(-1, 1, x, y));
-        dc.DrawImage(bitmap, new Rect(x + Math.Round(-pose.Center * scale), y + Math.Round(-pose.Bottom * scale),
+        dc.DrawImage(bitmap, new Rect(x + Math.Round(-pose.Center * scale), bodyY + Math.Round(-pose.Bottom * scale),
             Math.Round(pose.Width * scale), Math.Round(pose.Height * scale)));
         if (actor.Flip) dc.Pop();
     }

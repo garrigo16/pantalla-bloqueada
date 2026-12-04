@@ -1,3 +1,4 @@
-# Drifft Analyzer 1.7.10
+# Drifft Analyzer 1.7.11
 
-- Corrige la escala de Ekans y Arbok en el claro Pokémon. Su tamaño visible se calcula a partir de la altura de su postura enrollada.
+- Las ondas recorren todo el lago, también fuera del reflejo de la luna. Los juncos de ambas orillas se doblan suavemente desde las puntas con las raíces fijas.
+- Los visitantes que vuelan pasan un poco por encima del suelo. Pidgey, Pidgeotto y Pidgeot aletean y sus sombras siguen el recorrido por la hierba.

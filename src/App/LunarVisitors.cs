@@ -1,6 +1,22 @@
+using System.Linq;
+
 // Autor: Miquel Garrigo
 internal sealed partial class LunarScene
 {
+    private static Actor FlyingGuest(string id, int width, int height, double meters, double lift, params int[] ticks)
+    {
+        var actor = Guest(id, width, height, meters, 0, false, ticks);
+        actor.Lift = lift;
+        return actor;
+    }
+
+    private static Actor Bird(string id, int width, int height, double meters, int standingPixels, double lift)
+    {
+        // Each directional row starts with a wingbeat before FlapAround turns the bird.
+        var clip = new LunarClip(id, "FlapAround", width, height, Enumerable.Repeat(6, 18).ToArray());
+        return new Actor { Clip = clip, Meters = meters, StandingPixels = standingPixels, Lift = lift, WingCycle = clip.FrameEnds[1] };
+    }
+
     // Start with the six original visitors, then the additional Kanto species.
     // Habitats and heights come from PokeAPI data. Animation cells match the pinned SpriteCollab revision.
     private static Actor[] GuestCatalog()
@@ -19,13 +35,13 @@ internal sealed partial class LunarScene
             Guest("0009", 32, 40, 1.6, 0, true, 8, 14, 8, 14), // blastoise
             Guest("0010", 32, 32, 0.3, 0, false, 10, 10, 10), // caterpie
             Guest("0011", 32, 48, 0.7, 0, false, 4, 2, 2, 2, 2, 4, 4, 4, 4, 4), // metapod
-            Guest("0012", 32, 56, 1.1, 0, false, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8), // butterfree
+            FlyingGuest("0012", 32, 56, 1.1, 10, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8), // butterfree
             Guest("0013", 32, 40, 0.3, 0, false, 8, 10, 8), // weedle
             Guest("0014", 24, 40, 0.6, 0, false, 8, 4, 4, 4, 10), // kakuna
-            Guest("0015", 32, 48, 1.0, 0, false, 4, 4, 4, 4), // beedrill
-            Guest("0016", 32, 32, 0.3, 0, false, 6, 4, 4, 4, 4), // pidgey
-            Guest("0017", 32, 40, 1.1, 0, false, 6, 10, 6, 10), // pidgeotto
-            Guest("0018", 32, 40, 1.5, 0, false, 8, 12, 8, 12), // pidgeot
+            FlyingGuest("0015", 32, 48, 1.0, 9, 4, 4, 4, 4), // beedrill
+            Bird("0016", 24, 40, 0.3, 18, 8), // pidgey
+            Bird("0017", 32, 48, 1.1, 22, 10), // pidgeotto
+            Bird("0018", 32, 56, 1.5, 24, 11), // pidgeot
             Guest("0019", 48, 40, 0.3, 0, false, 6, 4, 4, 4, 4, 4, 4), // rattata
             Guest("0020", 40, 48, 0.7, 0, false, 4, 6, 4, 4, 4, 4), // raticate
             Guest("0023", 40, 48, 0.6, 0, false, 6, 6, 6, 6, 6, 6), // Ekans: estimated raised height
@@ -45,7 +61,7 @@ internal sealed partial class LunarScene
             Guest("0046", 32, 24, 0.3, 0, false, 6, 8, 6, 8), // paras
             Guest("0047", 32, 32, 1.0, 0, false, 8, 10, 8, 10), // parasect
             Guest("0048", 32, 48, 1.0, 0, false, 8, 6, 6, 6, 8), // venonat
-            Guest("0049", 40, 48, 1.5, 0, false, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8), // venomoth
+            FlyingGuest("0049", 40, 48, 1.5, 9, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8), // venomoth
             Guest("0055", 32, 40, 1.7, 0, true, 8, 12, 8, 12), // golduck
             Guest("0056", 32, 56, 0.5, 0, false, 8, 4, 4, 4, 8, 4, 4, 4), // mankey
             Guest("0057", 32, 40, 1.0, 0, false, 6, 8, 6, 8), // primeape
@@ -74,7 +90,7 @@ internal sealed partial class LunarScene
             Guest("0113", 24, 32, 1.1, 0, false, 8, 10, 8, 10), // chansey
             Guest("0114", 32, 48, 1.0, 0, false, 8, 6, 6, 6, 6, 6), // tangela
             Guest("0115", 40, 56, 2.2, 0, false, 16, 10, 16, 10), // kangaskhan
-            Guest("0123", 40, 48, 1.5, 0, false, 8, 10, 8, 10), // scyther
+            FlyingGuest("0123", 40, 48, 1.5, 7, 8, 10, 8, 10), // scyther
             Guest("0125", 40, 56, 1.1, 0, false, 8, 10, 8, 10), // electabuzz
             Guest("0127", 32, 48, 1.5, 0, false, 8, 12, 8, 12), // pinsir
             Guest("0128", 40, 56, 1.4, 0, false, 8, 6, 6, 6, 6, 6, 6), // tauros
