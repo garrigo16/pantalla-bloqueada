@@ -1,4 +1,3 @@
-# Drifft Analyzer 1.7.11
+# Drifft Analyzer 1.7.12
 
-- Las ondas recorren todo el lago, también fuera del reflejo de la luna. Los juncos de ambas orillas se doblan suavemente desde las puntas con las raíces fijas.
-- Los visitantes que vuelan pasan un poco por encima del suelo. Pidgey, Pidgeotto y Pidgeot aletean y sus sombras siguen el recorrido por la hierba.
+- Gyarados se asoma ocasionalmente en el lago entre visitantes. Enseña la cabeza y parte del cuello a un lado del reflejo de la luna y, al volver a sumergirse, deja unas ondas suaves.

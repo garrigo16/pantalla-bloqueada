@@ -20,7 +20,7 @@ Los valores iniciales son una pantalla con fondo durante **20 segundos**, el res
 
 **Tema** permite alternar entre **Clásico**, el predeterminado con el fondo habitual, los easter eggs y el pinball de gatos, y **Pokémon**, con el claro animado y un selector de Pokémon Pinball y Pokémon Pinball: Rubí y Zafiro. En Pokémon, el claro aparece en el monitor elegido con un fundido tras **5 segundos en negro**. Puedes cambiar la espera. Con 0 segundos, empieza al pasar a negro. Si mantienes el fondo visible indefinidamente, el claro no aparece.
 
-El paisaje se incluye en el instalador. Las copas se mueven con la brisa, la luna se refleja sobre las ondas y las luciérnagas vuelan cerca de la orilla. Hay 71 visitantes de Kanto de bosque, pradera y ribera. Llegan de uno en uno y sus sprites se descargan gradualmente desde SpriteCollab y quedan en la caché local. El paisaje funciona aunque los sprites aún no estén disponibles.
+El paisaje se incluye en el instalador. Las copas se mueven con la brisa, la luna se refleja sobre las ondas y las luciérnagas vuelan cerca de la orilla. Hay 71 visitantes de Kanto de bosque, pradera y ribera que llegan de uno en uno. Entre algunas visitas, Gyarados se asoma en el lago y deja unas ondas al sumergirse. Los sprites se descargan gradualmente desde SpriteCollab y quedan en la caché local. El paisaje funciona aunque los sprites aún no estén disponibles.
 
 ## Atajos de teclado
 

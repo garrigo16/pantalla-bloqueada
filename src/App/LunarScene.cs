@@ -94,6 +94,7 @@ internal sealed partial class LunarScene : FrameworkElement, IDisposable
         loadToken = cancel.Token;
         PrepareBackdrop();
         untilWake = random.Next(2, 6);
+        untilGyarados = random.Next(2, 5);
         fireflies = new LunarFireflies(new Random(random.Next()));
         tick.Tick += Tick;
         PrepareActors();
@@ -136,6 +137,7 @@ internal sealed partial class LunarScene : FrameworkElement, IDisposable
         var initial = sleepers.Select(actor => Prepare(actor.Clip)).ToList();
         initial.Add(Prepare(wake));
         initial.Add(Prepare(look));
+        initial.Add(Prepare(gyarados));
         initial.AddRange(guests.Take(originalCount).Select(actor => Prepare(actor.Clip, actor)));
         var remaining = guests.Skip(originalCount).OrderBy(actor => random.Next()).ToArray();
         initial.Add(PrepareGuests(remaining, 0));
@@ -191,11 +193,18 @@ internal sealed partial class LunarScene : FrameworkElement, IDisposable
         double now = time.Elapsed.TotalMilliseconds;
         clock += Math.Min(120, now - lastTick);
         lastTick = now;
+        AdvanceVisits();
+        InvalidateVisual();
+    }
+
+    private void AdvanceVisits()
+    {
         double wakeDuration = 2 * wake.Duration + GlanceDuration;
         if (clock >= wakingAt + wakeDuration) wakingAt = double.PositiveInfinity;
         if (visitor != null && clock >= visitor.End)
         {
             visitor = null;
+            if (untilGyarados > 0) untilGyarados--;
             nextVisit = clock + Number(1700, 4100);
             if (--untilWake == 0)
             {
@@ -207,9 +216,16 @@ internal sealed partial class LunarScene : FrameworkElement, IDisposable
                 }
             }
         }
-        if (visitor == null && double.IsPositiveInfinity(wakingAt) && clock >= nextVisit && ready.Count != 0)
+        if (surfacing != null && clock >= surfacing.End)
+        {
+            surfacing = null;
+            nextVisit = clock + Number(1700, 4100);
+        }
+        if (visitor != null || surfacing != null || !double.IsPositiveInfinity(wakingAt) || clock < nextVisit) return;
+        if (untilGyarados == 0 && gyarados.Frames != null && art != null)
+            BeginGyarados();
+        else if (ready.Count != 0)
             BeginVisit();
-        InvalidateVisual();
     }
 
     private double Number(double min, double max) { return min + (max - min) * random.NextDouble(); }
@@ -265,6 +281,7 @@ internal sealed partial class LunarScene : FrameworkElement, IDisposable
         dc.PushClip(new RectangleGeometry(View));
         double seconds = clock / 1000;
         art.Motion.Draw(dc, View, seconds);
+        if (surfacing != null) surfacing.Draw(dc, clock);
         fireflies.Draw(dc, seconds);
         for (int i = 0; i < sleepers.Length; i++)
         {
