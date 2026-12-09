@@ -10,6 +10,6 @@ using System.Reflection;
 
 internal static class ProductVersion
 {
-    internal const string Current = "1.7.12";
-    internal const string Assembly = "1.7.12.0";
+    internal const string Current = "1.7.13";
+    internal const string Assembly = "1.7.13.0";
 }

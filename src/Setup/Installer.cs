@@ -77,6 +77,7 @@ internal static class SetupProgram
         }
         catch (Exception ex)
         {
+            UpdateLog.Write("instalador-fallo", ex);
             if (!silent) MessageBox.Show("No se pudo completar la operación.\n\n" + ex.Message,
                 AppIdentity.DisplayName, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 1;

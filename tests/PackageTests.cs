@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
 
@@ -13,6 +14,7 @@ internal sealed class TestInstallHost : IInstallHost
     internal bool FailLaunch, FailRegistration;
     internal int Stops, Starts;
     internal string Started;
+    internal Action OnStop;
     public string StartupCommand
     {
         get { return Value; }
@@ -22,7 +24,7 @@ internal sealed class TestInstallHost : IInstallHost
             Value = value;
         }
     }
-    public void StopApplication() { Stops++; }
+    public void StopApplication() { Stops++; if (OnStop != null) OnStop(); }
     public void Launch(string executable)
     {
         if (!File.Exists(executable)) throw new Exception("Falta el ejecutable antes de arrancar.");
@@ -49,6 +51,41 @@ internal static class PackageTests
     {
         using (var input = assembly.GetManifestResourceStream(name))
         using (var output = new MemoryStream()) { input.CopyTo(output); return output.ToArray(); }
+    }
+
+    private static void CheckInstallFileLocks(string root, byte[] previous, byte[] settings)
+    {
+        string path = Path.Combine(root, "actualización con bloqueo", "PantallaBloqueada");
+        Directory.CreateDirectory(path);
+        string preferences = Path.Combine(path, "ajustes.xml");
+        File.WriteAllBytes(preferences, settings);
+        byte[] replacement = Encoding.ASCII.GetBytes("MZ nueva versión");
+        var package = new PackageInstallation(path, replacement, replacement);
+        File.WriteAllBytes(package.ExecutablePath, previous);
+        var host = new TestInstallHost();
+        using (File.Open(package.ExecutablePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            try { package.Install(host, true); throw new Exception("Debía fallar el reemplazo."); }
+            catch (IOException ex)
+            {
+                if (ex.HResult != unchecked((int)0x80070020)) throw;
+            }
+        }
+        Check(host.Starts == 1 && host.Started == package.ExecutablePath &&
+            Digest(File.ReadAllBytes(package.ExecutablePath)) == Digest(previous),
+            "Aunque Windows impida reemplazar el archivo, el instalador intenta reabrir la versión anterior");
+
+        using (var locked = File.Open(package.ExecutablePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var release = new Timer(delegate { locked.Dispose(); }, null, Timeout.Infinite, Timeout.Infinite))
+        {
+            host.OnStop = delegate { release.Change(450, Timeout.Infinite); };
+            package.Install(host, true);
+        }
+        Check(host.Starts == 2 && Digest(File.ReadAllBytes(package.ExecutablePath)) == Digest(replacement),
+            "La actualización se completa cuando Windows libera un bloqueo temporal");
+        Check(Directory.GetFiles(path, "*.bak").Length == 0 && Directory.GetFiles(path, "*.tmp").Length == 0 &&
+            Digest(File.ReadAllBytes(preferences)) == Digest(settings) && host.Value == null,
+            "Resolver el bloqueo conserva preferencias y limpia las copias temporales");
     }
 
     private static int Main(string[] args)
@@ -133,6 +170,12 @@ internal static class PackageTests
             install.Install(host);
             Check(host.Value == null && Digest(File.ReadAllBytes(Path.Combine(target, "ajustes.xml"))) == Digest(customSettings),
                 "Actualizar con el instalador abierto a mano respeta los mismos ajustes");
+            host.Value = install.ExpectedStartup;
+            host.FailRegistration = true;
+            install.Install(host, true);
+            Check(host.FailRegistration && host.Value == install.ExpectedStartup,
+                "Actualizar en la misma carpeta no vuelve a escribir en el registro");
+            host.FailRegistration = false;
             install.Uninstall(host);
             Check(host.Value == null && !File.Exists(install.ExecutablePath) && !File.Exists(Path.Combine(target, "Desinstalar.exe")),
                 "Desinstalar retira ejecutables e inicio automático");
@@ -150,10 +193,12 @@ internal static class PackageTests
             update.Install(updateHost);
             byte[] previousBinary = Encoding.ASCII.GetBytes("MZ versión anterior");
             File.WriteAllBytes(update.ExecutablePath, previousBinary);
+            updateHost.Value = "\"C:\\Portable\\DrifftAnalyzer.exe\" --background";
             updateHost.FailRegistration = true;
             try { update.Install(updateHost); throw new Exception("Debía fallar el registro."); } catch (IOException) { }
             Check(Digest(File.ReadAllBytes(update.ExecutablePath)) == Digest(previousBinary), "Un fallo durante la actualización recupera el ejecutable anterior");
             Check(updateHost.Starts == 2 && updateHost.Started == update.ExecutablePath, "Al revertir la actualización vuelve a iniciar la versión anterior");
+            CheckInstallFileLocks(root, previousBinary, customSettings);
             string blockedDirectory = Path.Combine(root, "carpeta bloqueada", "PantallaBloqueada");
             Directory.CreateDirectory(Path.GetDirectoryName(blockedDirectory));
             File.WriteAllText(blockedDirectory, "No es una carpeta de instalación");
