@@ -98,6 +98,7 @@ internal sealed partial class LockController : IDisposable
     private UpdateManager updates;
     private IdleActivationMonitor idle;
     private Forms.ToolStripMenuItem updateMenu;
+    private Forms.ToolStripMenuItem desktopModeMenu;
     private EventWaitHandle toggleEvent;
     private EventWaitHandle quitEvent;
     private RegisteredWaitHandle toggleWait;
@@ -116,8 +117,7 @@ internal sealed partial class LockController : IDisposable
     private SettingsWindow configuration;
     private readonly Stopwatch elapsed = new Stopwatch();
     private readonly DispatcherTimer blackout = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-    private readonly DispatcherTimer activityTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-    private double nextActivity;
+    private readonly DispatcherTimer activityTimer = new DispatcherTimer();
     private int activityDirection = -1;
     internal string LastActivityError { get; private set; }
     internal bool KeepingAwake { get { return keepingAwake; } }
@@ -155,6 +155,9 @@ internal sealed partial class LockController : IDisposable
             };
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("Configurar…", null, delegate { OpenSettings(); });
+            desktopModeMenu = new Forms.ToolStripMenuItem("Sin bloqueo") { Checked = settings.KeepsDesktopVisible };
+            desktopModeMenu.Click += delegate { ToggleDesktopMode(); };
+            menu.Items.Add(desktopModeMenu);
             updates = new UpdateManager();
             updateMenu = new Forms.ToolStripMenuItem("Buscar actualizaciones");
             updateMenu.Click += async delegate { OpenSettings(); if (updates.Available == null) await updates.CheckAsync(); };
@@ -172,35 +175,20 @@ internal sealed partial class LockController : IDisposable
                     blackout.Stop();
                 }
             };
-            activityTimer.Tick += delegate
-            {
-                if (elapsed.Elapsed.TotalSeconds < nextActivity) return;
-                try
-                {
-                    activityDirection = -Activity.MoveOnePixel(activityDirection);
-                    var funWindow = FunWindow();
-                    if (funWindow != null) funWindow.React(fun.Pixel(!funWindow.IsDark), null);
-                    nextActivity = elapsed.Elapsed.TotalSeconds + settings.ActivityIntervalSeconds;
-                }
-                catch (Exception ex)
-                {
-                    LastActivityError = ex.Message;
-                    Hide();
-                    tray.ShowBalloonTip(5000, AppIdentity.DisplayName, ex.Message, Forms.ToolTipIcon.Warning);
-                }
-            };
+            activityTimer.Tick += ActivityTick;
             SystemEvents.DisplaySettingsChanged += DisplaySettingsChanged;
             SystemEvents.SessionSwitch += SessionChanged;
             UpdatesChanged(this, EventArgs.Empty);
             updates.Start();
             idle = new IdleActivationMonitor(new SystemIdleInput(), delegate { return settings; },
-                delegate { return HotkeyRegistered && !disposed && !closing && !activating && !sessionLocked && windows.Count == 0 && configuration == null && updates.Phase != UpdatePhase.Installing; },
+                delegate { return HotkeyRegistered && !disposed && !closing && !activating && !sessionLocked && !settings.KeepsDesktopVisible && windows.Count == 0 && configuration == null && updates.Phase != UpdatePhase.Installing; },
                 delegate
                 {
                     try { Show(); }
                     catch { tray.ShowBalloonTip(5000, AppIdentity.DisplayName, "No se pudo activar la simulación. Puedes volver a intentarlo manualmente.", Forms.ToolTipIcon.Warning); }
                 });
             idle.Start();
+            if (settings.KeepsDesktopVisible) StartActivity(false);
             try { SetLidPower(settings.KeepRunningWithLidClosed); }
             catch (Exception ex) { ReportLidPowerError(ex); }
             if (hotkeyError != null) Dispatch(OpenSettings);
@@ -242,7 +230,7 @@ internal sealed partial class LockController : IDisposable
 
     private void Show(bool resetFun = true)
     {
-        if (disposed || activating || windows.Count > 0) return;
+        if (disposed || activating || sessionLocked || settings.KeepsDesktopVisible || windows.Count > 0) return;
         if (!HotkeyRegistered) { OpenSettings(); return; }
         activating = true;
         try
@@ -267,17 +255,80 @@ internal sealed partial class LockController : IDisposable
             windows[windows.Count - 1].Activate();
             StartSimulationKeyboard();
             elapsed.Restart();
-            if (settings.SimulateActivity)
-            {
-                LastActivityError = null;
-                activityDirection = -Activity.MoveOnePixel(-1);
-                nextActivity = settings.ActivityIntervalSeconds;
-                activityTimer.Start();
-            }
+            if (settings.SimulateActivity) StartActivity(true);
             if (settings.TimeoutSeconds > 0) blackout.Start();
         }
         catch { Hide(); throw; }
         finally { activating = false; }
+    }
+
+    private void StartActivity(bool moveNow)
+    {
+        activityTimer.Stop();
+        activityTimer.Interval = TimeSpan.FromSeconds(settings.ActivityIntervalSeconds);
+        LastActivityError = null;
+        activityDirection = -1;
+        if (moveNow) MovePointer();
+        activityTimer.Start();
+    }
+
+    private void MovePointer()
+    {
+        activityDirection = -Activity.MoveOnePixel(activityDirection);
+        var funWindow = FunWindow();
+        if (funWindow != null) funWindow.React(fun.Pixel(!funWindow.IsDark), null);
+    }
+
+    private void ActivityTick(object sender, EventArgs args)
+    {
+        if (disposed || sessionLocked || (!settings.KeepsDesktopVisible && windows.Count == 0) || updates.Phase == UpdatePhase.Installing) return;
+        try
+        {
+            MovePointer();
+            LastActivityError = null;
+        }
+        catch (Exception ex)
+        {
+            bool firstFailure = LastActivityError == null;
+            LastActivityError = ex.Message;
+            if (!settings.KeepsDesktopVisible) Hide();
+            if (firstFailure) tray.ShowBalloonTip(5000, AppIdentity.DisplayName, ex.Message, Forms.ToolTipIcon.Warning);
+        }
+    }
+
+    private void ToggleDesktopMode()
+    {
+        bool desktopWasVisible = settings.KeepsDesktopVisible;
+        var oldTheme = settings.Theme;
+        var oldPrevious = settings.PreviousVisualTheme;
+        var visual = settings.VisualTheme;
+        settings.Theme = desktopWasVisible ? visual : AppTheme.SinBloqueo;
+        settings.PreviousVisualTheme = visual;
+        try { settings.Save(); }
+        catch (Exception ex)
+        {
+            settings.Theme = oldTheme;
+            settings.PreviousVisualTheme = oldPrevious;
+            tray.ShowBalloonTip(5000, AppIdentity.DisplayName, "No se pudo guardar el modo. " + ex.Message, Forms.ToolTipIcon.Warning);
+            return;
+        }
+        ApplyDesktopMode(desktopWasVisible);
+        if (configuration != null) configuration.SetTheme(settings);
+    }
+
+    private void ApplyDesktopMode(bool desktopWasVisible)
+    {
+        desktopModeMenu.Checked = settings.KeepsDesktopVisible;
+        if (settings.KeepsDesktopVisible)
+        {
+            if (windows.Count > 0) Hide();
+            if (!sessionLocked) StartActivity(false);
+        }
+        else if (desktopWasVisible) activityTimer.Stop();
+
+        if (idle == null) return;
+        if (desktopWasVisible && !settings.KeepsDesktopVisible) idle.DeferUntilActivity();
+        else idle.Reset();
     }
 
     private void AddWindow(Forms.Screen screen, bool showImage)
@@ -305,7 +356,12 @@ internal sealed partial class LockController : IDisposable
             Dispatch(delegate { sessionLocked = true; Hide(); });
         else if (e.Reason == SessionSwitchReason.SessionUnlock || e.Reason == SessionSwitchReason.SessionLogon ||
             e.Reason == SessionSwitchReason.ConsoleConnect || e.Reason == SessionSwitchReason.RemoteConnect)
-            Dispatch(delegate { sessionLocked = false; if (idle != null) idle.Reset(); });
+            Dispatch(delegate
+            {
+                sessionLocked = false;
+                if (settings.KeepsDesktopVisible) StartActivity(false);
+                if (idle != null) idle.Reset();
+            });
     }
 
     internal void OpenSettings()
@@ -313,7 +369,12 @@ internal sealed partial class LockController : IDisposable
         if (windows.Count != 0) return;
         if (configuration != null) { configuration.Activate(); return; }
         configuration = new SettingsWindow(settings, updates, fun.Stats, SavePreferences, lidPowerError);
-        configuration.Saved += delegate(AppSettings updated) { settings = updated; if (idle != null) idle.Reset(); };
+        configuration.Saved += delegate(AppSettings updated)
+        {
+            bool desktopWasVisible = settings.KeepsDesktopVisible;
+            settings = updated;
+            ApplyDesktopMode(desktopWasVisible);
+        };
         configuration.Closed += delegate { configuration = null; };
         configuration.Show();
         if (hotkeyError != null) configuration.ShowShortcutError(hotkeyError);
@@ -358,7 +419,7 @@ internal sealed partial class LockController : IDisposable
         {
             StopSimulationKeyboard();
             blackout.Stop();
-            activityTimer.Stop();
+            if (!settings.KeepsDesktopVisible || sessionLocked || disposed) activityTimer.Stop();
             elapsed.Reset();
             if (keepingAwake) { Native.SetThreadExecutionState(0x80000000); keepingAwake = false; }
             foreach (var window in windows) window.Close();
@@ -404,7 +465,7 @@ internal sealed partial class LockWindow : Window
     internal readonly bool HasImage;
     private Grid imageLayer;
     internal bool IsDark { get { return (imageLayer == null || imageLayer.Visibility != Visibility.Visible) &&
-        (lunarScene == null || lunarScene.Visibility != Visibility.Visible); } }
+        (themeScene == null || themeScene.Visibility != Visibility.Visible); } }
     private readonly CultureInfo culture = CultureInfo.GetCultureInfo("es-ES");
 
     internal LockWindow(Forms.Screen screen, bool showImage, AppSettings settings)
@@ -427,7 +488,7 @@ internal sealed partial class LockWindow : Window
         if (showImage)
         {
             BuildLockImage(settings);
-            if (settings.Theme == AppTheme.Pokemon && settings.TimeoutSeconds > 0) PrepareLunarScene();
+            if (settings.HasAnimatedTheme && settings.TimeoutSeconds > 0) PrepareThemeScene();
         }
         InitializeFunWindow();
 
@@ -447,7 +508,7 @@ internal sealed partial class LockWindow : Window
                 rect.X, rect.Y, rect.Width, rect.Height, 0x0040))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
         };
-        Closed += delegate { if (timer != null) timer.Stop(); StopLunarScene(); DisposeFunWindow(); };
+        Closed += delegate { if (timer != null) timer.Stop(); StopThemeScene(); DisposeFunWindow(); };
     }
 
     internal void Darken()
@@ -456,7 +517,7 @@ internal sealed partial class LockWindow : Window
         peekTimer.Stop();
         if (imageLayer != null) imageLayer.Visibility = Visibility.Collapsed;
         if (timer != null) timer.Stop();
-        ScheduleLunarScene();
+        ScheduleThemeScene();
     }
 
     private void BuildLockImage(AppSettings settings)

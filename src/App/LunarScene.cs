@@ -5,14 +5,12 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 // Autor: Miquel Garrigo
-internal sealed partial class LunarScene : FrameworkElement, IDisposable
+internal sealed partial class LunarScene : AnimatedThemeScene
 {
     private sealed class Actor
     {
@@ -175,7 +173,7 @@ internal sealed partial class LunarScene : FrameworkElement, IDisposable
         catch (TaskCanceledException) { }
     }
 
-    internal void SetRunning(bool value)
+    internal override void SetRunning(bool value)
     {
         if (disposed || running == value) return;
         running = value;
@@ -383,11 +381,11 @@ internal sealed partial class LunarScene : FrameworkElement, IDisposable
         Buffer.BlockCopy(pose.Pixels, 0, source, 0, pose.Pixels.Length);
         for (int i = 0; i < source.Length; i++)
             if ((source[i] >> 24) == 0) source[i] = 0;
-        var doubled = Scale2x(source, pose.Width, pose.Height);
-        var enlarged = Scale2x(doubled, pose.Width * 2, pose.Height * 2);
+        var doubled = PixelArt.Scale2x(source, pose.Width, pose.Height);
+        var enlarged = PixelArt.Scale2x(doubled, pose.Width * 2, pose.Height * 2);
         int width = pose.Width * 4, height = pose.Height * 4;
         var thinnerLines = ThinInk(ThinInk(enlarged, width, height), width, height);
-        var tones = RefineTones(RefineTones(thinnerLines, width, height), width, height);
+        var tones = PixelArt.RefineTones(PixelArt.RefineTones(thinnerLines, width, height), width, height);
         var pixels = new byte[tones.Length * sizeof(uint)];
         Buffer.BlockCopy(tones, 0, pixels, 0, pixels.Length);
         return pixels;
@@ -418,57 +416,7 @@ internal sealed partial class LunarScene : FrameworkElement, IDisposable
         return result;
     }
 
-    // Add smaller steps between similar interior tones. Keep the outline and transparency sharp.
-    private static uint[] RefineTones(uint[] source, int width, int height)
-    {
-        var result = (uint[])source.Clone();
-        int[] nearby = { -width, -1, 1, width };
-        for (int y = 1; y < height - 1; y++)
-            for (int x = 1; x < width - 1; x++)
-            {
-                int i = y * width + x;
-                uint pixel = source[i];
-                if ((pixel >> 24) != 255) continue;
-                int blue = (int)(pixel & 255), green = (int)((pixel >> 8) & 255), red = (int)((pixel >> 16) & 255);
-                int sumBlue = 4 * blue, sumGreen = 4 * green, sumRed = 4 * red, weight = 4;
-                foreach (int offset in nearby)
-                {
-                    uint neighbour = source[i + offset];
-                    if ((neighbour >> 24) != 255) continue;
-                    int b = (int)(neighbour & 255), g = (int)((neighbour >> 8) & 255), r = (int)((neighbour >> 16) & 255);
-                    if (Math.Abs(blue - b) + Math.Abs(green - g) + Math.Abs(red - r) > 105) continue;
-                    sumBlue += b; sumGreen += g; sumRed += r; weight++;
-                }
-                result[i] = 0xff000000u | ((uint)(sumRed / weight) << 16) | ((uint)(sumGreen / weight) << 8) | (uint)(sumBlue / weight);
-            }
-        return result;
-    }
-
-    // Scale2x follows adjacent contours without blending neighbouring colours. https://www.scale2x.it/algorithm
-    private static uint[] Scale2x(uint[] source, int width, int height)
-    {
-        int stride = width * 2;
-        var enlarged = new uint[stride * height * 2];
-        for (int y = 0; y < height; y++)
-            for (int x = 0; x < width; x++)
-            {
-                int i = y * width + x;
-                uint center = source[i];
-                uint above = y == 0 ? center : source[i - width];
-                uint below = y == height - 1 ? center : source[i + width];
-                uint left = x == 0 ? center : source[i - 1];
-                uint right = x == width - 1 ? center : source[i + 1];
-                int p = 2 * y * stride + 2 * x;
-                bool corner = above != below && left != right;
-                enlarged[p] = corner && left == above ? left : center;
-                enlarged[p + 1] = corner && above == right ? right : center;
-                enlarged[p + stride] = corner && left == below ? left : center;
-                enlarged[p + stride + 1] = corner && below == right ? right : center;
-            }
-        return enlarged;
-    }
-
-    public void Dispose()
+    public override void Dispose()
     {
         if (disposed) return;
         SetRunning(false);
@@ -476,57 +424,5 @@ internal sealed partial class LunarScene : FrameworkElement, IDisposable
         tick.Tick -= Tick;
         cancel.Cancel();
         cancel.Dispose();
-    }
-}
-
-internal sealed partial class LockWindow
-{
-    private LunarScene lunarScene;
-    private DispatcherTimer lunarDelayTimer;
-
-    private void PrepareLunarScene()
-    {
-        lunarScene = new LunarScene { Visibility = Visibility.Collapsed, Opacity = 0 };
-        Panel.SetZIndex(lunarScene, 10);
-        Surface.Children.Add(lunarScene);
-    }
-
-    private void ScheduleLunarScene()
-    {
-        if (lunarScene == null || lunarDelayTimer != null || lunarScene.Visibility == Visibility.Visible) return;
-        lunarDelayTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(1, preferences.LunarDelaySeconds * 1000.0)) };
-        lunarDelayTimer.Tick += ShowLunarScene;
-        lunarDelayTimer.Start();
-    }
-
-    private void ShowLunarScene(object sender, EventArgs args)
-    {
-        lunarDelayTimer.Stop();
-        lunarDelayTimer.Tick -= ShowLunarScene;
-        lunarDelayTimer = null;
-        peekTimer.Stop();
-        imageLayer.Visibility = Visibility.Collapsed;
-        if (timer != null) timer.Stop();
-        lunarScene.Visibility = Visibility.Visible;
-        lunarScene.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(2400))
-        {
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-        });
-        lunarScene.SetRunning(!HasPinball);
-    }
-
-    private void StopLunarScene()
-    {
-        if (lunarDelayTimer != null)
-        {
-            lunarDelayTimer.Stop();
-            lunarDelayTimer.Tick -= ShowLunarScene;
-            lunarDelayTimer = null;
-        }
-        if (lunarScene == null) return;
-        lunarScene.BeginAnimation(OpacityProperty, null);
-        lunarScene.Dispose();
-        Surface.Children.Remove(lunarScene);
-        lunarScene = null;
     }
 }

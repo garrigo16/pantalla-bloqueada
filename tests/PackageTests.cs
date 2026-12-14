@@ -110,6 +110,11 @@ internal static class PackageTests
                 "El instalador inicial incorpora el tamaño y la huella exactos del paquete completo probado");
             var appAssembly = Assembly.LoadFile(Path.GetFullPath(args[1]));
             Check(Resource(appAssembly, "LunarBackdrop.jpg").Length > 0, "El instalador incluye el paisaje de la orilla");
+            Check(Resource(appAssembly, "FarmBackdrop.jpg").Length > 0 && Resource(appAssembly, "FarmCrops.png").Length > 0 &&
+                Resource(appAssembly, "FarmHen.png").Length > 0 && Resource(appAssembly, "FarmVisitors.png").Length > 0,
+                "El instalador incluye el tema Stardew Valley completo para usarlo sin conexión");
+            foreach (string sprite in new[] { "Abigail", "Emily", "Maru", "Shane", "Cat", "Dog", "Duck" })
+                Check(Resource(appAssembly, "Farm" + sprite + ".png").Length > 0, "El instalador incluye el sprite original de " + sprite);
             Check(((AssemblyProductAttribute)Attribute.GetCustomAttribute(appAssembly, typeof(AssemblyProductAttribute))).Product == "Drifft Analyzer" &&
                 ((AssemblyTitleAttribute)Attribute.GetCustomAttribute(appAssembly, typeof(AssemblyTitleAttribute))).Title == "Drifft Analyzer",
                 "Windows muestra Drifft Analyzer como producto y descripción");
@@ -145,15 +150,18 @@ internal static class PackageTests
                 Check(previous.Theme == AppTheme.Clasico && previous.LunarDelaySeconds == 11 && previous.TimeoutSeconds == 47,
                     "El antiguo interruptor da paso al tema Clásico y se conservan ambos tiempos");
             }
-            using (var output = new MemoryStream())
+            foreach (var theme in new[] { AppTheme.Pokemon, AppTheme.StardewValley })
             {
-                var configured = new AppSettings { Theme = AppTheme.Pokemon, LunarDelaySeconds = 0,
-                    PokemonRomPath = @"C:\Juegos privados\Mi cartucho.gbc", PokemonRubyRomPath = @"C:\Juegos privados\Rubí.gba" };
-                serializer.Serialize(output, configured);
-                output.Position = 0;
-                var restored = (AppSettings)serializer.Deserialize(output);
-                Check(restored.Theme == AppTheme.Pokemon && restored.LunarDelaySeconds == 0 && restored.PokemonRomPath == configured.PokemonRomPath && restored.PokemonRubyRomPath == configured.PokemonRubyRomPath,
-                    "Se guardan el tema Pokémon, la espera de cero segundos y las rutas locales de ambos juegos");
+                using (var output = new MemoryStream())
+                {
+                    var configured = new AppSettings { Theme = theme, LunarDelaySeconds = 0,
+                        PokemonRomPath = @"C:\Juegos privados\Mi cartucho.gbc", PokemonRubyRomPath = @"C:\Juegos privados\Rubí.gba" };
+                    serializer.Serialize(output, configured);
+                    output.Position = 0;
+                    var restored = (AppSettings)serializer.Deserialize(output);
+                    Check(restored.Theme == theme && restored.LunarDelaySeconds == 0 && restored.PokemonRomPath == configured.PokemonRomPath && restored.PokemonRubyRomPath == configured.PokemonRubyRomPath,
+                        "Se guardan el tema " + theme + ", la espera de cero segundos y las rutas locales de ambos juegos");
+                }
             }
 
             xml.SelectSingleNode("/AppSettings/TimeoutSeconds").InnerText = "75";

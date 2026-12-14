@@ -33,9 +33,9 @@ internal sealed partial class LockWindow
         pinball = new PinballGame(Surface, preferences, delegate
         {
             pinball = null;
-            if (lunarScene != null && lunarScene.IsVisible) lunarScene.SetRunning(true);
+            if (themeScene != null && themeScene.IsVisible) themeScene.SetRunning(true);
         });
-        if (lunarScene != null) lunarScene.SetRunning(false);
+        if (themeScene != null) themeScene.SetRunning(false);
     }
     internal void PinballInput(Key key, bool down, bool repeat) { if (pinball != null) pinball.Key(key, down, repeat); }
 }

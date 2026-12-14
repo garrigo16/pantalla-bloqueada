@@ -4,7 +4,7 @@ using System.Xml.Serialization;
 
 // Autor: Miquel Garrigo
 public enum HumorMode { Discreto, Sarcasmo, Mascota, Todos }
-public enum AppTheme { Clasico, Pokemon }
+public enum AppTheme { Clasico, Pokemon, StardewValley, SinBloqueo }
 
 public sealed class AppSettings
 {
@@ -22,6 +22,18 @@ public sealed class AppSettings
     public bool WakeOnInput { get; set; }
     internal const int DefaultLunarDelay = 5;
     public AppTheme Theme { get; set; }
+    public AppTheme PreviousVisualTheme { get; set; }
+    internal bool KeepsDesktopVisible { get { return Theme == AppTheme.SinBloqueo; } }
+
+    internal AppTheme VisualTheme
+    {
+        get
+        {
+            var theme = KeepsDesktopVisible ? PreviousVisualTheme : Theme;
+            return theme == AppTheme.Pokemon || theme == AppTheme.StardewValley ? theme : AppTheme.Clasico;
+        }
+    }
+    internal bool HasAnimatedTheme { get { return Theme == AppTheme.Pokemon || Theme == AppTheme.StardewValley; } }
     public string PokemonRomPath { get; set; }
     public string PokemonRubyRomPath { get; set; }
     public int LunarDelaySeconds { get; set; }
@@ -46,7 +58,7 @@ public sealed class AppSettings
         IdleSeconds = 300;
         Humor = HumorMode.Todos;
         WakeOnInput = true;
-        Theme = AppTheme.Clasico;
+        Theme = PreviousVisualTheme = AppTheme.Clasico;
         PokemonRomPath = "";
         PokemonRubyRomPath = "";
         LunarDelaySeconds = DefaultLunarDelay;

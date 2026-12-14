@@ -9,5 +9,9 @@
 - Noto Sans TC: avisos originales y licencia en `game/cat-pinball/fonts/LICENSE-NotoSansTC.txt`.
 - La orilla lunar utiliza sprites de Pokémon Mystery Dungeon y aportaciones de la comunidad, con iluminación aplicada por Drifft Analyzer. Pokémon y sus personajes pertenecen a sus respectivos titulares. [PMDCollab/SpriteCollab y créditos](https://github.com/PMDCollab/SpriteCollab/tree/97494df8dfbb4ca74a243332ac3edf94e6dd95bf)
 - La selección de visitantes de Kanto se basa en los hábitats y tamaños de Pokédex recopilados por PokéAPI. [Especies](https://github.com/PokeAPI/pokeapi/blob/master/data/v2/csv/pokemon_species.csv) · [Hábitats](https://github.com/PokeAPI/pokeapi/blob/master/data/v2/csv/pokemon_habitats.csv) · [Tamaños](https://github.com/PokeAPI/pokeapi/blob/master/data/v2/csv/pokemon.csv)
+- El tema Stardew Valley utiliza los sprites de calabaza, girasol y manzana de ConcernedApe. [Archivos originales](https://github.com/thesteve0/stardew-vision-training/tree/main/datasets/assets/sprites_game)
+- Los fotogramas de paseo de Leah, Robin y Linus pertenecen a Stardew Valley, de ConcernedApe. [Archivo de origen](https://github.com/Huu-Yuu/StardewValley-Assets)
+- Abigail, Emily, Maru, Shane, el gato, el perro y el pato conservan las hojas de sprites de ConcernedApe recopiladas por Huu-Yuu. [Hojas de personajes y animales](https://github.com/miaowuduck/stardew-valley-pals/tree/10be939133880097c634345f484f5e36a7c3d135/assets/stardew)
+- La gallina de la granja usa [Chicken Sprites de Shepardskin](https://opengameart.org/content/chicken-sprites), bajo CC0 1.0.
 
 Integración, traducción y capa de presentación de Drifft Analyzer: Miquel Garrigo. Se conservan los créditos del juego en la portada.

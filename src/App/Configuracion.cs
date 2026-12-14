@@ -63,6 +63,7 @@ internal sealed class SettingsWindow : Window
     private readonly ComboBox humorMode;
     private readonly CheckBox wakeOnInput;
     private readonly ComboBox theme;
+    private AppTheme previousVisualTheme;
     private readonly TextBox lunarDelay;
     private readonly TextBlock timeoutHint, activityHint;
     private int titleClicks;
@@ -137,13 +138,16 @@ internal sealed class SettingsWindow : Window
       <TextBlock x:Name='timeoutHint' Text='0 mantiene el fondo visible sin límite de tiempo.' Foreground='#A6B6D1' FontSize='14' Margin='0,8,0,23' TextWrapping='Wrap'/>
       <TextBlock Text='Tema' FontWeight='SemiBold' Margin='0,0,0,9'/>
       <ComboBox x:Name='theme' AutomationProperties.Name='Tema' MinHeight='40' Padding='8,6' Foreground='#101728' Margin='0,0,0,20'>
-        <ComboBoxItem Content='Clásico'/><ComboBoxItem Content='Pokémon'/>
+        <ComboBoxItem Content='Clásico'/><ComboBoxItem Content='Pokémon'/><ComboBoxItem Content='Stardew Valley'/>
+        <ComboBoxItem Content='Sin bloqueo'/>
       </ComboBox>
-      <StackPanel x:Name='pokemonOptions' Margin='0,-9,0,23'>
+      <TextBlock x:Name='desktopModeHint' Text='El escritorio permanece visible y el ratón se mueve un píxel con el intervalo de actividad.' Foreground='#A6B6D1' FontSize='14' TextWrapping='Wrap' Margin='0,-9,0,23'/>
+      <StackPanel x:Name='sceneOptions' Margin='0,-9,0,23'>
         <StackPanel Orientation='Horizontal'>
           <TextBox x:Name='lunarDelay' AutomationProperties.Name='Espera en negro' Width='92' MaxLength='5'/>
-          <TextBlock Text='segundos en negro antes del claro' Margin='12,0,0,0' VerticalAlignment='Center'/>
+          <TextBlock x:Name='sceneDelayLabel' Margin='12,0,0,0' VerticalAlignment='Center'/>
         </StackPanel>
+        <StackPanel x:Name='pokemonOptions'>
         <TextBlock Text='Pokémon Pinball · Game Boy Color' FontWeight='SemiBold' Margin='0,12,0,3'/>
         <TextBlock x:Name='originalRomLabel' Foreground='#A6B6D1' Margin='0,0,0,8' TextTrimming='CharacterEllipsis'/>
         <WrapPanel>
@@ -157,6 +161,7 @@ internal sealed class SettingsWindow : Window
           <Button x:Name='rubyResetRom' Content='Usar la europea' Margin='10,0,0,0'/>
         </WrapPanel>
         <TextBlock Text='Por defecto se descarga la edición europea la primera vez que abres cada juego. Puedes elegir otra ROM. Selecciona Español dentro del juego.' Foreground='#A6B6D1' FontSize='14' Margin='0,8,0,0' TextWrapping='Wrap'/>
+        </StackPanel>
       </StackPanel>
       <TextBlock Text='Fondo' FontWeight='SemiBold' Margin='0,0,0,9'/>
       <TextBlock x:Name='imageLabel' Foreground='#A6B6D1' TextTrimming='CharacterEllipsis' Margin='0,0,0,10'/>
@@ -259,14 +264,26 @@ internal sealed class SettingsWindow : Window
         idleSeconds.IsEnabled = settings.AutoActivate;
         humorMode.SelectedIndex = (int)settings.Humor;
         wakeOnInput.IsChecked = settings.WakeOnInput;
-        theme.SelectedIndex = (int)settings.Theme;
+        SetTheme(settings);
+        var desktopModeHint = (TextBlock)root.FindName("desktopModeHint");
+        var sceneOptions = (StackPanel)root.FindName("sceneOptions");
+        var sceneDelayLabel = (TextBlock)root.FindName("sceneDelayLabel");
         var pokemonOptions = (StackPanel)root.FindName("pokemonOptions");
-        Action showPokemonOptions = delegate
+        Action showThemeOptions = delegate
         {
-            pokemonOptions.Visibility = theme.SelectedIndex == (int)AppTheme.Pokemon ? Visibility.Visible : Visibility.Collapsed;
+            bool pokemon = SelectedTheme == AppTheme.Pokemon;
+            bool farm = SelectedTheme == AppTheme.StardewValley;
+            bool desktop = SelectedTheme == AppTheme.SinBloqueo;
+            if (!desktop) previousVisualTheme = SelectedTheme;
+            desktopModeHint.Visibility = desktop ? Visibility.Visible : Visibility.Collapsed;
+            simulateActivity.IsEnabled = !desktop;
+            activityInterval.IsEnabled = desktop || simulateActivity.IsChecked == true;
+            sceneOptions.Visibility = pokemon || farm ? Visibility.Visible : Visibility.Collapsed;
+            pokemonOptions.Visibility = pokemon ? Visibility.Visible : Visibility.Collapsed;
+            sceneDelayLabel.Text = farm ? "segundos en negro antes de la granja" : "segundos en negro antes del claro";
         };
-        theme.SelectionChanged += delegate { showPokemonOptions(); };
-        showPokemonOptions();
+        theme.SelectionChanged += delegate { showThemeOptions(); };
+        showThemeOptions();
         lunarDelay.Text = settings.LunarDelaySeconds.ToString(CultureInfo.InvariantCulture);
         SetupRomPicker(root, "original", PokemonPinballTitle.Original, settings.PokemonRomPath,
             delegate(string path) { pokemonRomPath = path; });
@@ -335,6 +352,17 @@ internal sealed class SettingsWindow : Window
         else if (timeout.Text == "86400") timeoutHint.Text = "24 horas. Eso ya es mudarse.";
         else if (timeout.Text == "0") timeoutHint.Text = "Fondo eterno. Valiente.";
         if (activityInterval.Text == "15") activityHint.Text = "Eso ya no es actividad, es un tic.";
+    }
+
+    internal void SetTheme(AppSettings settings)
+    {
+        previousVisualTheme = settings.VisualTheme;
+        theme.SelectedIndex = (int)settings.Theme;
+    }
+
+    private AppTheme SelectedTheme
+    {
+        get { return theme.SelectedIndex < 0 ? AppTheme.Clasico : (AppTheme)theme.SelectedIndex; }
     }
 
     private void SetupRomPicker(Grid root, string prefix, PokemonPinballTitle game, string current, Action<string> set)
@@ -450,9 +478,9 @@ internal sealed class SettingsWindow : Window
         int lunarSeconds;
         if (!int.TryParse(lunarDelay.Text, out lunarSeconds) || lunarSeconds < 0 || lunarSeconds > 86400)
         {
-            if (theme.SelectedIndex == (int)AppTheme.Pokemon)
+            if (SelectedTheme == AppTheme.Pokemon || SelectedTheme == AppTheme.StardewValley)
             {
-                error.Text = "La espera en negro para la orilla debe estar entre 0 y 86400 segundos.";
+                error.Text = "La espera en negro debe estar entre 0 y 86400 segundos.";
                 lunarDelay.BringIntoView();
                 lunarDelay.Focus();
                 return;
@@ -471,7 +499,7 @@ internal sealed class SettingsWindow : Window
                 AutoActivate = autoActivate.IsChecked == true, IdleSeconds = idle,
                 Humor = humorMode.SelectedIndex >= 0 ? (HumorMode)humorMode.SelectedIndex : HumorMode.Todos,
                 WakeOnInput = wakeOnInput.IsChecked == true,
-                Theme = theme.SelectedIndex == (int)AppTheme.Pokemon ? AppTheme.Pokemon : AppTheme.Clasico,
+                Theme = SelectedTheme, PreviousVisualTheme = previousVisualTheme,
                 LunarDelaySeconds = lunarSeconds, PokemonRomPath = pokemonRomPath, PokemonRubyRomPath = pokemonRubyRomPath
             };
             bool desiredStartup = startup.IsChecked == true;
