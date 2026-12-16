@@ -104,11 +104,12 @@ internal static class ZanarkandLights
     private struct Flight
     {
         private readonly Point start, first, second, end;
-        private readonly double curl;
+        private readonly int seed;
+        private readonly double curl, paceFrequency, horizontalFrequency, verticalFrequency;
 
         internal Flight(int wisp, int cycle)
         {
-            int seed = unchecked(wisp * 3943 + cycle * 18743);
+            seed = unchecked(wisp * 3943 + cycle * 18743);
             int entry = (int)(Sample(seed) * 4);
             int exit = (entry + 1 + (int)(Sample(seed + 11) * 3)) % 4;
             start = Edge(entry, Sample(seed + 19));
@@ -116,14 +117,31 @@ internal static class ZanarkandLights
             first = Attract(start, seed + 43);
             second = Attract(end, seed + 61);
             curl = Sample(seed + 83) * 2 * Math.PI;
+            paceFrequency = 26 + 20 * Sample(seed + 91);
+            horizontalFrequency = 13 + 6 * Sample(seed + 119);
+            verticalFrequency = 14 + 7 * Sample(seed + 137);
         }
 
         internal Point Position(double t)
         {
-            double u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
-            double sway = 4 * u * t;
-            return new Point(a * start.X + b * first.X + c * second.X + d * end.X + 12 * sway * Math.Sin(t * 15 + curl),
-                a * start.Y + b * first.Y + c * second.Y + d * end.Y + 9 * sway * Math.Cos(t * 12 + curl));
+            // Vary the pace between the same entry and exit, then add smooth changes of heading.
+            double correction = Math.Sin(t * paceFrequency + curl) -
+                Blend(Math.Sin(curl), Math.Sin(paceFrequency + curl), t);
+            double progress = t + .5 * correction / paceFrequency;
+            double u = 1 - progress, a = u * u * u, b = 3 * u * u * progress;
+            double c = 3 * u * progress * progress, d = progress * progress * progress;
+            double sway = 4 * t * (1 - t);
+            double dx = 22 * DriftAt(t * horizontalFrequency, seed + 101) + 8 * Math.Sin(t * 15 + curl);
+            double dy = 16 * DriftAt(t * verticalFrequency + .38, seed + 139) + 6 * Math.Cos(t * 12 + curl);
+            return new Point(a * start.X + b * first.X + c * second.X + d * end.X + sway * dx,
+                a * start.Y + b * first.Y + c * second.Y + d * end.Y + sway * dy);
+        }
+
+        private static double DriftAt(double t, int seed)
+        {
+            int step = (int)t;
+            int left = unchecked(seed + step * 271);
+            return 2 * Blend(Sample(left), Sample(unchecked(left + 271)), Ease(t - step)) - 1;
         }
 
         private static Point Edge(int side, double offset)
