@@ -7,7 +7,8 @@ using System.Windows.Media.Imaging;
 // Autor: Miquel Garrigo
 internal sealed class ZanarkandCast
 {
-    private const int CellSize = 32, FrameCount = 13, LightLevels = 5;
+    private const int CellSize = 32, RestFrame = 6, FirstGesture = 13, FrameCount = 34, LightLevels = 5;
+    private const double CampCycle = 87;
     private static readonly Brush Shadow = MakeShadow();
     private static readonly CampMember[] Camp =
     {
@@ -18,6 +19,23 @@ internal sealed class ZanarkandCast
         new CampMember(11, 1376, 823, 2.46, false), // Kimahri
         new CampMember(12, 1211, 822, 2.18, true)   // Lulu
     };
+    private static readonly CampCue[] CampCues =
+    {
+        new CampCue(5.2, 9, Gesture.Blink),
+        new CampCue(10.1, 7, Gesture.Glance),
+        new CampCue(15.6, 8, Gesture.Bow),
+        new CampCue(21.3, 10, Gesture.Blink),
+        new CampCue(27.1, 12, Gesture.Glance),
+        new CampCue(31.7, 11, Gesture.Bow),
+        new CampCue(37.9, 7, Gesture.Blink),
+        new CampCue(43.2, 9, Gesture.Bow),
+        new CampCue(49.3, 10, Gesture.Glance),
+        new CampCue(55.8, 12, Gesture.Blink),
+        new CampCue(62.4, 8, Gesture.Glance),
+        new CampCue(68.2, 11, Gesture.Blink),
+        new CampCue(74.0, 7, Gesture.Bow),
+        new CampCue(80.9, 9, Gesture.Blink)
+    };
     private readonly BitmapSource equipment = ZanarkandBackdrop.Load("Equipo.png");
     private readonly DrawingGroup[,] sprites = LoadSprites();
     private readonly Walker tidus = new Walker();
@@ -25,9 +43,57 @@ internal sealed class ZanarkandCast
     internal void Draw(DrawingContext dc, double seconds)
     {
         dc.DrawImage(equipment, new Rect(990, 721, 50, 76));
-        tidus.Draw(dc, seconds, this);
+        CampCue? cue = FindCampCue(seconds);
+        tidus.Draw(dc, seconds, this, cue.HasValue);
         foreach (var member in Camp)
-            DrawSprite(dc, member.Frame, member.Feet, member.Scale, member.Flip, seconds);
+        {
+            int frame = cue.HasValue && cue.Value.Member == member.Frame
+                ? GestureFrame(member.Frame, cue.Value.Kind) : member.Frame;
+            DrawSprite(dc, frame, member.Feet, member.Scale, member.Flip, seconds);
+        }
+    }
+
+    private enum Gesture { Blink, Bow, Glance }
+
+    private struct CampCue
+    {
+        internal readonly double StartsAt;
+        internal readonly int Member;
+        internal readonly Gesture Kind;
+
+        internal CampCue(double startsAt, int member, Gesture kind)
+        {
+            StartsAt = startsAt;
+            Member = member;
+            Kind = kind;
+        }
+    }
+
+    private static CampCue? FindCampCue(double seconds)
+    {
+        double phase = seconds % CampCycle;
+        foreach (var cue in CampCues)
+        {
+            double elapsed = phase - cue.StartsAt;
+            if (elapsed < 0) break;
+            if (elapsed < GestureLength(cue.Kind)) return cue;
+        }
+        return null;
+    }
+
+    private static double GestureLength(Gesture kind)
+    {
+        switch (kind)
+        {
+            case Gesture.Blink: return .16;
+            case Gesture.Bow: return 1.18;
+            default: return .94;
+        }
+    }
+
+    private static int GestureFrame(int member, Gesture kind)
+    {
+        return FirstGesture + (member - RestFrame) * 3 + (int)kind;
     }
 
     private void DrawSprite(DrawingContext dc, int frame, Point feet, double scale, bool flip, double seconds)
@@ -99,7 +165,6 @@ internal sealed class ZanarkandCast
     private sealed class Walker
     {
         private const double Pace = 17, LookoutPause = 10, CampPause = 18, PaceRamp = 1.6;
-        private const int RestFrame = 6;
         // Follow the bare earth around the exposed slabs and enter the camp from the east.
         private static readonly Point[] Route =
         {
@@ -120,7 +185,7 @@ internal sealed class ZanarkandCast
                 distances[i] = distances[i - 1] + (Route[i] - Route[i - 1]).Length;
         }
 
-        internal void Draw(DrawingContext dc, double seconds, ZanarkandCast cast)
+        internal void Draw(DrawingContext dc, double seconds, ZanarkandCast cast, bool anotherGesture)
         {
             double length = distances[distances.Length - 1], travel = length / Pace + PaceRamp;
             double t = seconds % (LookoutPause + CampPause + 2 * travel);
@@ -137,7 +202,18 @@ internal sealed class ZanarkandCast
             int step = Footsteps[(int)(walked / 5.2) % Footsteps.Length];
             int direction = climbing || down < 0 ? 3 : 0;
 
-            cast.DrawSprite(dc, sitting ? RestFrame : direction + step, feet, scale, false, seconds);
+            int frame = sitting ? SittingPose(down - travel, anotherGesture) : direction + step;
+            cast.DrawSprite(dc, frame, feet, scale, false, seconds);
+        }
+
+        private static int SittingPose(double elapsed, bool anotherGesture)
+        {
+            if (anotherGesture) return RestFrame;
+            if (elapsed >= 4.4 && elapsed < 4.4 + GestureLength(Gesture.Blink))
+                return GestureFrame(RestFrame, Gesture.Blink);
+            if (elapsed >= 11.6 && elapsed < 11.6 + GestureLength(Gesture.Glance))
+                return GestureFrame(RestFrame, Gesture.Glance);
+            return RestFrame;
         }
 
         private static double WalkDistance(double elapsed, double travel, double length)
