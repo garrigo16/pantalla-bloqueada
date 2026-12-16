@@ -13,22 +13,10 @@ internal static class ZanarkandLights
     private static readonly Brush Halo = Glow(Color.FromArgb(125, 117, 194, 250));
     private static readonly Brush Fire = Glow(Color.FromArgb(76, 243, 164, 72));
     private static readonly Brush Ember = Glow(Color.FromArgb(220, 255, 194, 116));
-    private static readonly double[] PathTimes = { 0, .24, .52, .77, 1 };
-    private static readonly double[] Across = { 0, .52, -.28, .66, 1 };
-    private static readonly double[] Up = { 0, .21, .53, .82, 1 };
-    private static readonly double[] Brightness = { 0, .46, .92, .58, 0 };
+    private const int WispCount = 15;
     private static readonly double[] Trail = { .72, .62, .51, .40, .29, .19, .09 };
     private static readonly double[] TintTimes = { 0, .12, .34, .57, .80, 1 };
     private static readonly Color[] Tints = { White, White, Blue, Pink, Green, White };
-
-    private static readonly Drift[] Wisps =
-    {
-        new Drift(28, 58, 4.5, -8, 17.2, 7.4), new Drift(39, 60, -3.2, -12, 19.1, 9.5),
-        new Drift(46, 52, 3.1, -9.7, 13.5, 2.8), new Drift(53, 57, -4.1, -9, 16.1, 11.9),
-        new Drift(59, 55, 2.8, -11, 18.7, 8.1), new Drift(64, 46, -3.3, -9.2, 14.2, 9.7),
-        new Drift(70, 56, 3.6, -12.2, 18.3, 5.2), new Drift(62, 66, -5.3, -8.4, 15.9, 4.2),
-        new Drift(78, 60, 4.7, -8.3, 17.4, 9.3)
-    };
 
     private static readonly Drift[] Sparks =
     {
@@ -50,26 +38,30 @@ internal static class ZanarkandLights
             dc.Pop();
         }
 
-        foreach (var wisp in Wisps)
+        for (int wisp = 0; wisp < WispCount; wisp++)
         {
-            double time = seconds + wisp.Offset;
+            double period = 47 + (wisp * 13 % 34);
+            double time = seconds + wisp * 11.37 + 8;
+            int cycle = (int)(time / period);
+            double elapsed = time % period;
+            var flight = new Flight(wisp, cycle);
             for (int i = Trail.Length - 1; i >= 0; i--)
             {
-                double positionDelay = (i + 1) * .15;
-                DrawWisp(dc, wisp, time - positionDelay, Trail[i], Tint(time + 1.5 * positionDelay));
+                double delay = (i + 1) * .12;
+                if (elapsed < delay) continue;
+                DrawWisp(dc, flight, (elapsed - delay) / period, Trail[i], Tint(time + 1.5 * delay));
             }
-            DrawWisp(dc, wisp, time, 1, Core);
+            DrawWisp(dc, flight, elapsed / period, 1, Core);
         }
     }
 
-    private static void DrawWisp(DrawingContext dc, Drift drift, double time, double intensity, Brush brush)
+    private static void DrawWisp(DrawingContext dc, Flight flight, double phase, double intensity, Brush brush)
     {
-        double phase = time % drift.Period / drift.Period;
-        int i = Segment(PathTimes, phase);
-        double t = Ease((phase - PathTimes[i]) / (PathTimes[i + 1] - PathTimes[i]));
-        double alpha = Blend(Brightness[i], Brightness[i + 1], t);
-        var point = drift.Origin + new Vector(drift.Travel.X * Blend(Across[i], Across[i + 1], t),
-            drift.Travel.Y * Blend(Up[i], Up[i + 1], t));
+        Point point = flight.Position(phase);
+        const double halo = 12;
+        if (point.X < -halo || point.Y < -halo || point.X > ZanarkandBackdrop.Width + halo ||
+            point.Y > ZanarkandBackdrop.Height + halo) return;
+        double alpha = Ease(Math.Min(1, Math.Min(phase, 1 - phase) * 13)) * .84;
         dc.PushOpacity(intensity * alpha);
         if (intensity == 1) dc.DrawEllipse(Halo, null, point, 11, 11);
         dc.DrawEllipse(brush, null, point, 1.9, 1.9);
@@ -107,6 +99,59 @@ internal static class ZanarkandLights
         var brush = new RadialGradientBrush(color, Color.FromArgb(0, color.R, color.G, color.B));
         brush.Freeze();
         return brush;
+    }
+
+    private struct Flight
+    {
+        private readonly Point start, first, second, end;
+        private readonly double curl;
+
+        internal Flight(int wisp, int cycle)
+        {
+            int seed = unchecked(wisp * 3943 + cycle * 18743);
+            int entry = (int)(Sample(seed) * 4);
+            int exit = (entry + 1 + (int)(Sample(seed + 11) * 3)) % 4;
+            start = Edge(entry, Sample(seed + 19));
+            end = Edge(exit, Sample(seed + 31));
+            first = Attract(start, seed + 43);
+            second = Attract(end, seed + 61);
+            curl = Sample(seed + 83) * 2 * Math.PI;
+        }
+
+        internal Point Position(double t)
+        {
+            double u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+            double sway = 4 * u * t;
+            return new Point(a * start.X + b * first.X + c * second.X + d * end.X + 12 * sway * Math.Sin(t * 15 + curl),
+                a * start.Y + b * first.Y + c * second.Y + d * end.Y + 9 * sway * Math.Cos(t * 12 + curl));
+        }
+
+        private static Point Edge(int side, double offset)
+        {
+            const double margin = 30;
+            double x = offset * ZanarkandBackdrop.Width, y = offset * ZanarkandBackdrop.Height;
+            switch (side)
+            {
+                case 0: return new Point(-margin, y);
+                case 1: return new Point(x, -margin);
+                case 2: return new Point(ZanarkandBackdrop.Width + margin, y);
+                default: return new Point(x, ZanarkandBackdrop.Height + margin);
+            }
+        }
+
+        private static Point Attract(Point edge, int seed)
+        {
+            var inside = new Point(Sample(seed) * ZanarkandBackdrop.Width, Sample(seed + 7) * ZanarkandBackdrop.Height);
+            return edge + (inside - edge) * .76;
+        }
+
+        private static double Sample(int seed)
+        {
+            uint hash = unchecked((uint)seed + 0x9e3779b9u);
+            hash = unchecked((hash ^ (hash >> 16)) * 0x21f0aaadu);
+            hash = unchecked((hash ^ (hash >> 15)) * 0x735a2d97u);
+            return (hash ^ (hash >> 15)) / 4294967296.0;
+        }
     }
 
     private struct Drift

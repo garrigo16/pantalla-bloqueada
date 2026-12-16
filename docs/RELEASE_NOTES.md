@@ -1,5 +1,5 @@
-# Drifft Analyzer 1.7.24
+# Drifft Analyzer 1.7.25
 
-- **Final Fantasy X** se puede elegir en **Configurar → Tema**. La escena de Zanarkand aparece en el monitor elegido tras la espera en negro.
-- El campamento tiene nubes en movimiento, ondas suaves en los reflejos del lago y lucilos con estelas blancas, azules, rosas y verdes.
-- El tema funciona sin conexión y conserva el pinball de gatos. La actualización conserva los ajustes existentes.
+- En el tema **Final Fantasy X**, Tidus baja andando desde el mirador de Zanarkand al campamento y vuelve a subir.
+- Los lucilos cambian de recorrido y entran y salen por distintos bordes de la escena. Sus estelas cambian del blanco al azul, al rosa y al verde.
+- La actualización conserva el tema y los ajustes guardados.

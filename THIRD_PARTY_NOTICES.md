@@ -14,5 +14,6 @@
 - Abigail, Emily, Maru, Shane, el gato, el perro y el pato conservan las hojas de sprites de ConcernedApe recopiladas por Huu-Yuu. [Hojas de personajes y animales](https://github.com/miaowuduck/stardew-valley-pals/tree/10be939133880097c634345f484f5e36a7c3d135/assets/stardew)
 - La gallina de la granja usa [Chicken Sprites de Shepardskin](https://opengameart.org/content/chicken-sprites), bajo CC0 1.0.
 - Final Fantasy X y sus personajes pertenecen a Square Enix. El tema Zanarkand utiliza sprites de Final Fantasy Brave Exvius recopilados en [FFBE Asset Dump](https://github.com/DaddyRaegen/ffbe_asset_dump/tree/main/animated_gifs).
+- El paseo de Tidus usa los fotogramas de campo de [Final Fantasy Record Keeper, de Square Enix y DeNA](https://dff.sp.mbga.jp/dff/static/lang/ab/character/dot/player/110001/img_chara.png).
 
 Integración, traducción y capa de presentación de Drifft Analyzer: Miquel Garrigo. Se conservan los créditos del juego en la portada.

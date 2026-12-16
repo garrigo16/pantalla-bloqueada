@@ -10,10 +10,9 @@ using GdiImage = System.Drawing.Imaging;
 internal sealed class ZanarkandCast
 {
     private readonly BitmapSource equipment = ZanarkandBackdrop.Load("Equipo.png");
+    private readonly Walker tidus = new Walker();
     private readonly Actor[] actors =
     {
-        new Actor("Tidus.png", new Rect(1336.32, 367.72, 67, 46.32), new Rect(-45.5, -25.64, 132.35, 90.17),
-            false, "M0,0 H38.19 V30.57 H50.25 V46.32 H0 Z"),
         new Actor("Yuna.gif", new Rect(1153.02, 674.13, 55.84, 50.87), new Rect(-76.93, -34.74, 198.53, 167.51), true),
         new Actor("Auron.gif", new Rect(1349.17, 670.33, 94.1, 55.67), new Rect(-82.17, -37.11, 212.06, 139.17),
             false, "M0,0 H61.16 V55.67 H0 Z"),
@@ -25,8 +24,71 @@ internal sealed class ZanarkandCast
 
     internal void Draw(DrawingContext dc, double seconds)
     {
+        tidus.Draw(dc, seconds);
         dc.DrawImage(equipment, new Rect(990, 721, 50, 76));
         foreach (var actor in actors) actor.Draw(dc, seconds);
+    }
+
+    private sealed class Walker
+    {
+        private const double Pace = 25, LookoutPause = 3, CampPause = 2.5;
+        private static readonly Point[] Route =
+        {
+            new Point(1360, 414), new Point(1330, 424), new Point(1312, 446), new Point(1304, 475),
+            new Point(1307, 497), new Point(1294, 517), new Point(1268, 539), new Point(1253, 563),
+            new Point(1250, 584), new Point(1237, 602), new Point(1204, 622), new Point(1198, 638),
+            new Point(1188, 655), new Point(1171, 674)
+        };
+        private static readonly int[] Footsteps = { 0, 1, 0, 2 };
+        private static readonly Brush Shadow = MakeShadow();
+        private readonly double[] distances = new double[Route.Length];
+        private readonly DrawingGroup[] frames = new DrawingGroup[6];
+
+        internal Walker()
+        {
+            for (int i = 1; i < Route.Length; i++)
+                distances[i] = distances[i - 1] + (Route[i] - Route[i - 1]).Length;
+            var sheet = ZanarkandBackdrop.Load("TidusPaseo.png");
+            for (int i = 0; i < frames.Length; i++)
+            {
+                var frame = new CroppedBitmap(sheet, new Int32Rect(i * 32, 0, 32, 32));
+                frame.Freeze();
+                var drawing = new DrawingGroup { Opacity = .87 };
+                RenderOptions.SetBitmapScalingMode(drawing, BitmapScalingMode.NearestNeighbor);
+                drawing.Children.Add(new ImageDrawing(frame, new Rect(-16, -28, 32, 32)));
+                drawing.Freeze();
+                frames[i] = drawing;
+            }
+        }
+
+        internal void Draw(DrawingContext dc, double seconds)
+        {
+            double length = distances[distances.Length - 1], travel = length / Pace;
+            double t = seconds % (LookoutPause + CampPause + 2 * travel);
+            double down = t - LookoutPause, up = down - travel - CampPause;
+            bool climbing = up >= 0;
+            bool walking = climbing || (down >= 0 && down < travel);
+            double distance = climbing ? length - up * Pace : Math.Max(0, Math.Min(length, down * Pace));
+            int leg = 1;
+            while (leg + 1 < Route.Length && distance > distances[leg]) leg++;
+            double fraction = (distance - distances[leg - 1]) / (distances[leg] - distances[leg - 1]);
+            Point feet = Route[leg - 1] + (Route[leg] - Route[leg - 1]) * fraction;
+            double scale = 1.55 + .52 * distance / length;
+            int step = walking ? Footsteps[(int)((climbing ? up : down) * 6.8) % Footsteps.Length] : 0;
+            int direction = climbing || down < 0 ? 3 : 0;
+
+            dc.DrawEllipse(Shadow, null, feet + new Vector(0, -.5), 5.5 * scale, 2 * scale);
+            dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, feet.X, feet.Y));
+            dc.DrawDrawing(frames[direction + step]);
+            dc.Pop();
+        }
+
+        private static Brush MakeShadow()
+        {
+            var brush = new RadialGradientBrush(Color.FromArgb(155, 18, 12, 16), Colors.Transparent);
+            brush.Freeze();
+            return brush;
+        }
     }
 
     private sealed class Actor
@@ -56,7 +118,7 @@ internal sealed class ZanarkandCast
                 for (int i = 0; i < frames.Length; i++)
                 {
                     if (frames.Length > 1) image.SelectActiveFrame(dimension, i);
-                    frames[i] = ShadeFrame(image, name == "Tidus.png" ? .75f : .85f);
+                    frames[i] = ShadeFrame(image, .85f);
                     int delay = delays != null && delays.Value.Length >= (i + 1) * 4 ? BitConverter.ToInt32(delays.Value, i * 4) : 10;
                     time += Math.Max(2, delay) / 100.0;
                     frameEnds[i] = time;
