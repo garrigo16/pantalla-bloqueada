@@ -31,18 +31,23 @@ internal sealed class ZanarkandCast
 
     private sealed class Walker
     {
-        private const double Pace = 25, LookoutPause = 3, CampPause = 2.5;
+        private const double Pace = 17, LookoutPause = 10, CampPause = 18, PaceRamp = 1.6;
+        private const int RestFrame = 6;
+        // Follow the bare earth around the exposed slabs and enter the camp from the east.
         private static readonly Point[] Route =
         {
-            new Point(1360, 414), new Point(1330, 424), new Point(1312, 446), new Point(1304, 475),
-            new Point(1307, 497), new Point(1294, 517), new Point(1268, 539), new Point(1253, 563),
-            new Point(1250, 584), new Point(1237, 602), new Point(1204, 622), new Point(1198, 638),
-            new Point(1188, 655), new Point(1171, 674)
+            new Point(1360, 414), new Point(1346, 419), new Point(1336, 437), new Point(1335, 455),
+            new Point(1322, 475), new Point(1331, 488), new Point(1366, 483), new Point(1396, 487),
+            new Point(1415, 493), new Point(1449, 500), new Point(1458, 513), new Point(1449, 526),
+            new Point(1422, 539), new Point(1397, 548), new Point(1370, 561), new Point(1345, 581),
+            new Point(1320, 596), new Point(1307, 604), new Point(1292, 621), new Point(1287, 640),
+            new Point(1307, 657), new Point(1347, 674), new Point(1388, 688), new Point(1410, 709),
+            new Point(1419, 730), new Point(1410, 748)
         };
         private static readonly int[] Footsteps = { 0, 1, 0, 2 };
         private static readonly Brush Shadow = MakeShadow();
         private readonly double[] distances = new double[Route.Length];
-        private readonly DrawingGroup[] frames = new DrawingGroup[6];
+        private readonly DrawingGroup[] frames = new DrawingGroup[RestFrame + 1];
 
         internal Walker()
         {
@@ -63,24 +68,34 @@ internal sealed class ZanarkandCast
 
         internal void Draw(DrawingContext dc, double seconds)
         {
-            double length = distances[distances.Length - 1], travel = length / Pace;
+            double length = distances[distances.Length - 1], travel = length / Pace + PaceRamp;
             double t = seconds % (LookoutPause + CampPause + 2 * travel);
             double down = t - LookoutPause, up = down - travel - CampPause;
             bool climbing = up >= 0;
-            bool walking = climbing || (down >= 0 && down < travel);
-            double distance = climbing ? length - up * Pace : Math.Max(0, Math.Min(length, down * Pace));
+            bool sitting = down >= travel && !climbing;
+            double walked = WalkDistance(climbing ? up : down, travel, length);
+            double distance = climbing ? length - walked : walked;
             int leg = 1;
             while (leg + 1 < Route.Length && distance > distances[leg]) leg++;
             double fraction = (distance - distances[leg - 1]) / (distances[leg] - distances[leg - 1]);
             Point feet = Route[leg - 1] + (Route[leg] - Route[leg - 1]) * fraction;
             double scale = 1.55 + .52 * distance / length;
-            int step = walking ? Footsteps[(int)((climbing ? up : down) * 6.8) % Footsteps.Length] : 0;
+            int step = Footsteps[(int)(walked / 5.2) % Footsteps.Length];
             int direction = climbing || down < 0 ? 3 : 0;
 
             dc.DrawEllipse(Shadow, null, feet + new Vector(0, -.5), 5.5 * scale, 2 * scale);
             dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, feet.X, feet.Y));
-            dc.DrawDrawing(frames[direction + step]);
+            dc.DrawDrawing(frames[sitting ? RestFrame : direction + step]);
             dc.Pop();
+        }
+
+        private static double WalkDistance(double elapsed, double travel, double length)
+        {
+            double seconds = Math.Max(0, Math.Min(travel, elapsed));
+            if (seconds < PaceRamp) return Pace * seconds * seconds / (2 * PaceRamp);
+            double remaining = travel - seconds;
+            if (remaining < PaceRamp) return length - Pace * remaining * remaining / (2 * PaceRamp);
+            return Pace * (seconds - PaceRamp / 2);
         }
 
         private static Brush MakeShadow()
