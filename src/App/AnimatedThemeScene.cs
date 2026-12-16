@@ -18,7 +18,13 @@ internal sealed partial class LockWindow
 
     private void PrepareThemeScene()
     {
-        themeScene = preferences.Theme == AppTheme.Pokemon ? (AnimatedThemeScene)new LunarScene() : new FarmScene();
+        switch (preferences.Theme)
+        {
+            case AppTheme.Pokemon: themeScene = new LunarScene(); break;
+            case AppTheme.StardewValley: themeScene = new FarmScene(); break;
+            case AppTheme.FinalFantasyX: themeScene = new ZanarkandScene(); break;
+            default: return;
+        }
         themeScene.Visibility = Visibility.Collapsed;
         themeScene.Opacity = 0;
         Panel.SetZIndex(themeScene, 10);

@@ -18,13 +18,15 @@ Los valores iniciales son una pantalla con fondo durante **20 segundos**, el res
 
 **Mantener el equipo activo al cerrar la tapa** evita que el cierre de la tapa suspenda el portátil. Viene desactivado. Al marcarlo y guardar, la app aplica «No hacer nada» al plan de energía activo, con batería y con cargador, incluso con la simulación cerrada. Al desmarcarlo o salir desde el icono de la bandeja, la app restaura los valores anteriores. Si Windows administra ese ajuste, el configurador informa del error.
 
-En **Tema** puedes elegir **Clásico**, **Pokémon**, **Stardew Valley** o **Sin bloqueo**. Puedes alternar **Sin bloqueo** con clic derecho en el icono de la bandeja. Al activarlo, el escritorio queda visible y el cursor alterna un píxel a izquierda y derecha con el intervalo de actividad configurado. Al quitar la marca, vuelve el tema visual anterior.
+En **Tema** puedes elegir **Clásico**, **Pokémon**, **Stardew Valley**, **Final Fantasy X** o **Sin bloqueo**. Puedes alternar **Sin bloqueo** con clic derecho en el icono de la bandeja. Al activarlo, el escritorio queda visible y el cursor alterna un píxel a izquierda y derecha con el intervalo de actividad configurado. Al quitar la marca, vuelve el tema visual anterior.
 
-Los dos temas animados aparecen en el monitor elegido con un fundido tras **5 segundos en negro**. La espera es configurable. Con 0 segundos, el paisaje empieza al pasar a negro. Si mantienes el fondo visible indefinidamente, el paisaje no aparece.
+Los temas animados aparecen en el monitor elegido con un fundido tras **5 segundos en negro**. La espera es configurable. Con 0 segundos, el paisaje empieza al pasar a negro. Si mantienes el fondo visible indefinidamente, el paisaje no aparece.
 
 - **Clásico** es el tema predeterminado y ofrece el fondo habitual, los easter eggs y el pinball de gatos.
 - **Pokémon** combina el claro animado y el selector de los dos Pokémon Pinball. Las copas se mueven con la brisa, la luna se refleja sobre las ondas y las luciérnagas vuelan cerca de la orilla. Hay 71 visitantes de Kanto que llegan de uno en uno. Entre algunas visitas, Gyarados se asoma en el lago y deja unas ondas al sumergirse. Los sprites se descargan gradualmente desde SpriteCollab y quedan en la caché local.
 - **Stardew Valley** muestra una granja al anochecer con agua y humo en movimiento. La brisa mece los cultivos y las copas, de las que caen hojas de vez en cuando. Salen grupos de tres a siete gallinas, con cuatro plumajes y diez recorridos. Hasta tres vecinos pueden coincidir alrededor del estanque, el huerto y el gallinero. Leah, Robin, Linus, Abigail, Emily, Maru y Shane se alternan al azar. Las gallinas comparten la granja con patos que nadan en el estanque y con un gato o un perro que sale a pasear de vez en cuando. Quien entra en la casa se asoma un rato por la ventana iluminada. Los sprites originales se muestran con sus píxeles definidos y sus animaciones intactas. El tamaño de los visitantes sigue la profundidad del camino y se mantiene al subir al porche. El tema funciona sin conexión y conserva el pinball de gatos.
+
+- **Final Fantasy X** muestra el campamento de Zanarkand al anochecer. Las ondas suaves mueven los reflejos en el centro del lago y las nubes pasan sobre las ruinas. Los lucilos dejan estelas blancas, azules, rosas y verdes. Funciona sin conexión y conserva el pinball de gatos.
 
 ## Atajos de teclado
 

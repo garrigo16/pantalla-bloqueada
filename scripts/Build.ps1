@@ -14,6 +14,9 @@ $icon = Join-Path $build 'Bao.ico'
 $iconOption = '/win32icon:' + $icon
 $iconResource = '/resource:' + $icon + ',Bao.ico'
 $lunarResource = '/resource:' + (Join-Path $repo 'assets\lunar-backdrop.jpg') + ',LunarBackdrop.jpg'
+$zanarkandResources = @(Get-ChildItem -LiteralPath (Join-Path $repo 'assets\zanarkand') -File | ForEach-Object {
+    '/resource:' + $_.FullName + ',Zanarkand.' + $_.Name
+})
 $farmResources = @(
     ('/resource:' + (Join-Path $repo 'assets\farm-backdrop.jpg') + ',FarmBackdrop.jpg'),
     ('/resource:' + (Join-Path $repo 'assets\farm-crops.png') + ',FarmCrops.png'),
@@ -44,7 +47,7 @@ if ($PinballPack -or $GodotZip) {
 }
 else { throw 'Esta versión requiere el paquete local de Cat Pinball y la distribución oficial de Godot.' }
 $appExe = Join-Path $build 'DrifftAnalyzer.exe'
-& $compiler /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 $iconOption $iconResource $lunarResource @farmResources @gameResources '/reference:System.Windows.Forms.dll' '/reference:System.Drawing.dll' '/reference:System.Xaml.dll' '/reference:System.Net.Http.dll' '/reference:System.Runtime.Serialization.dll' @references ('/out:' + $appExe) @shared @appSources
+& $compiler /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 $iconOption $iconResource $lunarResource @farmResources @zanarkandResources @gameResources '/reference:System.Windows.Forms.dll' '/reference:System.Drawing.dll' '/reference:System.Xaml.dll' '/reference:System.Net.Http.dll' '/reference:System.Runtime.Serialization.dll' @references ('/out:' + $appExe) @shared @appSources
 if ($LASTEXITCODE -ne 0) { throw 'Error al compilar la aplicación.' }
 $remove = Join-Path $OutputDirectory 'Desinstalar.exe'
 & $compiler /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 $iconOption /define:UNINSTALLER '/reference:System.Windows.Forms.dll' '/reference:System.Drawing.dll' ('/out:' + $remove) @shared @setup

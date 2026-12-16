@@ -1,7 +1,5 @@
-# Drifft Analyzer 1.7.23
+# Drifft Analyzer 1.7.24
 
-- **Stardew Valley** añade la granja al anochecer como tema. El estanque, el humo, los cultivos y las copas se animan, y de vez en cuando caen hojas.
-- Siete vecinos se turnan al azar. Caminan con perspectiva, pueden coincidir hasta tres y se asoman por la ventana si entran en la casa.
-- Las gallinas salen en tandas, con cuatro plumajes y diez recorridos. Los patos nadan y dejan ondas en el estanque, y a veces pasa un gato o un perro.
-- **Sin bloqueo** deja el escritorio visible y mueve el cursor un píxel alternando izquierda y derecha con el intervalo configurado. Puedes alternarlo con clic derecho en el icono de la bandeja o seleccionarlo en **Tema**. Al desactivarlo vuelve el tema visual anterior.
-- El movimiento se pausa mientras la sesión de Windows está bloqueada o desconectada.
+- **Final Fantasy X** se puede elegir en **Configurar → Tema**. La escena de Zanarkand aparece en el monitor elegido tras la espera en negro.
+- El campamento tiene nubes en movimiento, ondas suaves en los reflejos del lago y lucilos con estelas blancas, azules, rosas y verdes.
+- El tema funciona sin conexión y conserva el pinball de gatos. La actualización conserva los ajustes existentes.
