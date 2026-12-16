@@ -7,7 +7,9 @@ using System.Windows.Media.Imaging;
 // Autor: Miquel Garrigo
 internal sealed class ZanarkandCast
 {
-    private const int CellSize = 32, RestFrame = 6, FirstGesture = 13, FrameCount = 34, LightLevels = 5;
+    private const int CellSize = 32, RestFrame = 6, FirstGesture = 13, SideWalk = 34, FrameCount = 36, LightLevels = 5;
+    private const int EquipmentSize = 80;
+    private static readonly Rect EquipmentBounds = new Rect(1005, 712, 82, 82);
     private const double CampCycle = 87;
     private static readonly Brush Shadow = MakeShadow();
     private static readonly CampMember[] Camp =
@@ -36,13 +38,13 @@ internal sealed class ZanarkandCast
         new CampCue(74.0, 7, Gesture.Bow),
         new CampCue(80.9, 9, Gesture.Blink)
     };
-    private readonly BitmapSource equipment = ZanarkandBackdrop.Load("Equipo.png");
+    private readonly BitmapSource[] equipment = LoadEquipment();
     private readonly DrawingGroup[,] sprites = LoadSprites();
     private readonly Walker tidus = new Walker();
 
     internal void Draw(DrawingContext dc, double seconds)
     {
-        dc.DrawImage(equipment, new Rect(990, 721, 50, 76));
+        DrawEquipment(dc, seconds);
         CampCue? cue = FindCampCue(seconds);
         tidus.Draw(dc, seconds, this, cue.HasValue);
         foreach (var member in Camp)
@@ -96,12 +98,31 @@ internal sealed class ZanarkandCast
         return FirstGesture + (member - RestFrame) * 3 + (int)kind;
     }
 
-    private void DrawSprite(DrawingContext dc, int frame, Point feet, double scale, bool flip, double seconds)
+    private void DrawEquipment(DrawingContext dc, double seconds)
+    {
+        double lighting = LightingAt(new Point(1090, 765), seconds);
+        int light = (int)lighting;
+        double mix = lighting - light;
+        dc.DrawImage(equipment[light], EquipmentBounds);
+        if (mix > 0)
+        {
+            dc.PushOpacity(mix);
+            dc.DrawImage(equipment[light + 1], EquipmentBounds);
+            dc.Pop();
+        }
+    }
+
+    private static double LightingAt(Point feet, double seconds)
     {
         double dx = feet.X - 1286, dy = (feet.Y - 758) * 1.3;
         double reach = Math.Max(0, 1 - Math.Sqrt(dx * dx + dy * dy) / 235);
         double flame = 1.14 + .09 * Math.Sin(seconds * 3.7) + .04 * Math.Sin(seconds * 8.1);
-        double lighting = Math.Min(1, reach * flame) * (LightLevels - 1);
+        return Math.Min(1, reach * flame) * (LightLevels - 1);
+    }
+
+    private void DrawSprite(DrawingContext dc, int frame, Point feet, double scale, bool flip, double seconds)
+    {
+        double lighting = LightingAt(feet, seconds);
         int light = (int)lighting;
         double mix = lighting - light;
 
@@ -115,6 +136,21 @@ internal sealed class ZanarkandCast
             dc.Pop();
         }
         dc.Pop();
+    }
+
+    private static BitmapSource[] LoadEquipment()
+    {
+        var source = ZanarkandBackdrop.Load("Equipo.png");
+        if (source.PixelWidth != EquipmentSize || source.PixelHeight != EquipmentSize * LightLevels)
+            throw new InvalidDataException("La hoja de equipo de Zanarkand tiene un tamaño inesperado.");
+        var frames = new BitmapSource[LightLevels];
+        for (int light = 0; light < LightLevels; light++)
+        {
+            var frame = new CroppedBitmap(source, new Int32Rect(0, light * EquipmentSize, EquipmentSize, EquipmentSize));
+            frame.Freeze();
+            frames[light] = frame;
+        }
+        return frames;
     }
 
     private static DrawingGroup[,] LoadSprites()
@@ -197,13 +233,16 @@ internal sealed class ZanarkandCast
             int leg = 1;
             while (leg + 1 < Route.Length && distance > distances[leg]) leg++;
             double fraction = (distance - distances[leg - 1]) / (distances[leg] - distances[leg - 1]);
-            Point feet = Route[leg - 1] + (Route[leg] - Route[leg - 1]) * fraction;
+            Vector directionOnPath = Route[leg] - Route[leg - 1];
+            Point feet = Route[leg - 1] + directionOnPath * fraction;
             double scale = 1.55 + .52 * distance / length;
             int step = Footsteps[(int)(walked / 5.2) % Footsteps.Length];
             int direction = climbing || down < 0 ? 3 : 0;
 
             int frame = sitting ? SittingPose(down - travel, anotherGesture) : direction + step;
-            cast.DrawSprite(dc, frame, feet, scale, false, seconds);
+            bool sideView = down >= 0 && down < travel && Math.Abs(directionOnPath.X) >= .3 * Math.Abs(directionOnPath.Y);
+            if (sideView) frame = SideWalk + Math.Min(step, 1);
+            cast.DrawSprite(dc, frame, feet, scale, sideView && directionOnPath.X > 0, seconds);
         }
 
         private static int SittingPose(double elapsed, bool anotherGesture)

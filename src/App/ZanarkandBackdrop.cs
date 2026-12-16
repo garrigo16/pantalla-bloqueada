@@ -12,11 +12,13 @@ internal sealed class ZanarkandBackdrop
     internal static readonly Rect View = new Rect(0, 0, Width, Height);
     private static readonly Int32Rect SkyArea = new Int32Rect(0, 0, Width, 328);
     private static readonly Int32Rect LakeArea = new Int32Rect(426, 484, 670, 144);
-    private const int WaterStripHeight = 3;
+    private static readonly Int32Rect FireArea = new Int32Rect(1244, 688, 88, 66);
+    private const int WaterStripHeight = 3, FireStripHeight = 2;
 
     private readonly BitmapSource landscape, clouds;
     private readonly BitmapSource[] waterRows = new BitmapSource[LakeArea.Height / WaterStripHeight];
-    private readonly ImageBrush cloudsMask, waterMask;
+    private readonly BitmapSource[] fireRows = new BitmapSource[FireArea.Height / FireStripHeight];
+    private readonly ImageBrush cloudsMask, waterMask, fireMask;
 
     internal ZanarkandBackdrop()
     {
@@ -50,6 +52,16 @@ internal sealed class ZanarkandBackdrop
         for (int i = 0; i < waterRows.Length; i++)
             waterRows[i] = Crop(landscape, new Int32Rect(LakeArea.X, LakeArea.Y + i * WaterStripHeight,
                 LakeArea.Width, WaterStripHeight));
+
+        fireMask = Mask(FireArea, new PointCollection
+        {
+            new Point(1267, 688), new Point(1301, 688), new Point(1315, 704), new Point(1320, 723),
+            new Point(1324, 743), new Point(1318, 754), new Point(1257, 754), new Point(1249, 743),
+            new Point(1250, 725), new Point(1257, 707)
+        }, 12);
+        for (int i = 0; i < fireRows.Length; i++)
+            fireRows[i] = Crop(landscape, new Int32Rect(FireArea.X, FireArea.Y + i * FireStripHeight,
+                FireArea.Width, FireStripHeight));
     }
 
     internal void Draw(DrawingContext dc, double seconds)
@@ -73,6 +85,31 @@ internal sealed class ZanarkandBackdrop
             dc.DrawImage(waterRows[i], new Rect(LakeArea.X - shift, LakeArea.Y + row, LakeArea.Width, WaterStripHeight));
         }
         dc.Pop();
+        DrawFire(dc, seconds);
+    }
+
+    private void DrawFire(DrawingContext dc, double seconds)
+    {
+        const double center = 1286;
+        double sway = 4 * Math.Sin(seconds * 1.65) + 1.9 * Math.Sin(seconds * 2.67 + .8);
+        double lift = 4.2 * Math.Sin(seconds * 1.31) + 1.6 * Math.Sin(seconds * 2.41);
+        double width = .08 * Math.Sin(seconds * 1.82 + .4);
+        dc.PushOpacityMask(fireMask);
+        for (int i = 0; i < fireRows.Length; i++)
+        {
+            double y = FireArea.Y + i * FireStripHeight;
+            double height = FireHeight(y), next = FireHeight(y + FireStripHeight);
+            double shift = height * (sway + 1.45 * Math.Sin(seconds * 2.8 + y * .21));
+            double stretch = 1 + width * height;
+            dc.DrawImage(fireRows[i], new Rect(center + (FireArea.X - center) * stretch + shift, y - lift * height,
+                FireArea.Width * stretch, FireStripHeight + lift * (height - next)));
+        }
+        dc.Pop();
+    }
+
+    private static double FireHeight(double row)
+    {
+        return Math.Pow(Math.Max(0, (FireArea.Y + FireArea.Height - row) / FireArea.Height), 1.32);
     }
 
     internal static Stream Open(string name)

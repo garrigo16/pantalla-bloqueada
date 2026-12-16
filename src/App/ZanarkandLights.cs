@@ -14,14 +14,16 @@ internal static class ZanarkandLights
     private static readonly Brush Fire = Glow(Color.FromArgb(76, 243, 164, 72));
     private static readonly Brush Ember = Glow(Color.FromArgb(220, 255, 194, 116));
     private const int WispCount = 15;
-    private static readonly double[] Trail = { .72, .62, .51, .40, .29, .19, .09 };
-    private static readonly double[] TintTimes = { 0, .12, .34, .57, .80, 1 };
-    private static readonly Color[] Tints = { White, White, Blue, Pink, Green, White };
+    private const int TrailSamples = 11;
+    private const double SampleDelay = .085, TrailLength = 47;
+    private static readonly double[] TintStops = { 0, .20, .43, .69, .86, 1 };
+    private static readonly Color[] Tints = { White, Blue, Pink, Green, Blue, White };
 
     private static readonly Drift[] Sparks =
     {
-        new Drift(76.4, 78.9, -1.9, -3.8, 4.7, 1.7), new Drift(76.8, 78.9, 1.6, -4.8, 5.4, 3.6),
-        new Drift(77.2, 78.9, 2.1, -3.5, 4.1, .9), new Drift(76.7, 78.9, -.8, -4.4, 6.5, 5.5)
+        new Drift(76.68, 78.3, -.55, -3.2, 12.8, 7.9),
+        new Drift(76.89, 77.9, .85, -3.9, 17.1, 5.8),
+        new Drift(77.02, 78.6, 1.2, -2.7, 23.3, 5.3)
     };
 
     internal static void Draw(DrawingContext dc, double seconds)
@@ -32,49 +34,82 @@ internal static class ZanarkandLights
 
         foreach (var spark in Sparks)
         {
-            double phase = (seconds + spark.Offset) % spark.Period / spark.Period;
-            dc.PushOpacity(Math.Sin(Math.PI * phase) * .85);
-            dc.DrawEllipse(Ember, null, spark.Origin + phase * spark.Travel, 3.5 - 2 * phase, 3 - phase);
+            double phase = (seconds + spark.Offset) % spark.Period / 2.2;
+            if (phase >= 1) continue;
+            var drift = new Vector(2.4 * Math.Sin(Math.PI * phase), 0);
+            dc.PushOpacity(Math.Sin(Math.PI * phase) * (1 - .5 * phase));
+            dc.DrawEllipse(Ember, null, spark.Origin + phase * spark.Travel + drift, 3 - 1.5 * phase, 2.6 - phase);
             dc.Pop();
         }
 
+        var points = new Point[TrailSamples + 1];
+        var distance = new double[points.Length];
         for (int wisp = 0; wisp < WispCount; wisp++)
         {
             double period = 47 + (wisp * 13 % 34);
             double time = seconds + wisp * 11.37 + 8;
             int cycle = (int)(time / period);
             double elapsed = time % period;
-            var flight = new Flight(wisp, cycle);
-            for (int i = Trail.Length - 1; i >= 0; i--)
-            {
-                double delay = (i + 1) * .12;
-                if (elapsed < delay) continue;
-                DrawWisp(dc, flight, (elapsed - delay) / period, Trail[i], Tint(time + 1.5 * delay));
-            }
-            DrawWisp(dc, flight, elapsed / period, 1, Core);
+            DrawFlight(dc, new Flight(wisp, cycle), elapsed, period, time, points, distance);
         }
     }
 
-    private static void DrawWisp(DrawingContext dc, Flight flight, double phase, double intensity, Brush brush)
+    private static void DrawFlight(DrawingContext dc, Flight flight, double age, double period,
+        double time, Point[] points, double[] distance)
     {
-        Point point = flight.Position(phase);
-        const double halo = 12;
-        if (point.X < -halo || point.Y < -halo || point.X > ZanarkandBackdrop.Width + halo ||
-            point.Y > ZanarkandBackdrop.Height + halo) return;
+        double phase = age / period;
+        Point head = flight.Position(phase);
+        const double margin = TrailLength + 12;
+        if (head.X < -margin || head.Y < -margin || head.X > ZanarkandBackdrop.Width + margin ||
+            head.Y > ZanarkandBackdrop.Height + margin) return;
         double alpha = Ease(Math.Min(1, Math.Min(phase, 1 - phase) * 13)) * .84;
-        dc.PushOpacity(intensity * alpha);
-        if (intensity == 1) dc.DrawEllipse(Halo, null, point, 11, 11);
-        dc.DrawEllipse(brush, null, point, 1.9, 1.9);
+        int count = 0;
+        points[0] = head;
+        for (int i = 1; i <= TrailSamples && age >= i * SampleDelay; i++)
+        {
+            Point older = flight.Position((age - i * SampleDelay) / period);
+            Vector step = older - points[count];
+            double length = step.Length;
+            if (length < .05) continue;
+            double remaining = TrailLength - distance[count];
+            points[count + 1] = length > remaining ? points[count] + step * (remaining / length) : older;
+            distance[count + 1] = distance[count] + Math.Min(length, remaining);
+            count++;
+            if (remaining <= length) break;
+        }
+
+        dc.PushOpacity(alpha);
+        if (count > 0) DrawTrail(dc, points, distance, count, time);
+        dc.DrawEllipse(Halo, null, head, 11, 11);
+        dc.DrawEllipse(Core, null, head, 1.9, 1.9);
         dc.Pop();
     }
 
-    private static Brush Tint(double time)
+    private static void DrawTrail(DrawingContext dc, Point[] points, double[] distance, int count, double time)
     {
-        double phase = time % 6 / 6;
-        int i = Segment(TintTimes, phase);
-        double t = Ease((phase - TintTimes[i]) / (TintTimes[i + 1] - TintTimes[i]));
+        double total = distance[count];
+        for (int i = count; i > 0; i--)
+        {
+            double from = distance[i - 1] / total, to = distance[i] / total;
+            var brush = new LinearGradientBrush(TrailTint(from, time), TrailTint(to, time), points[i - 1], points[i])
+            {
+                MappingMode = BrushMappingMode.Absolute
+            };
+            brush.Freeze();
+            var pen = new Pen(brush, 2.9 - .95 * (from + to)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            pen.Freeze();
+            dc.DrawLine(pen, points[i - 1], points[i]);
+        }
+    }
+
+    private static Color TrailTint(double fraction, double time)
+    {
+        double phase = fraction + .075 * Math.Sin(time * 1.24) * Math.Sin(Math.PI * fraction);
+        int i = Segment(TintStops, phase);
+        double t = Ease((phase - TintStops[i]) / (TintStops[i + 1] - TintStops[i]));
         Color a = Tints[i], b = Tints[i + 1];
-        return Solid(Color.FromRgb((byte)Blend(a.R, b.R, t), (byte)Blend(a.G, b.G, t), (byte)Blend(a.B, b.B, t)));
+        byte alpha = (byte)(190 * Math.Pow(1 - fraction, .78));
+        return Color.FromArgb(alpha, (byte)Blend(a.R, b.R, t), (byte)Blend(a.G, b.G, t), (byte)Blend(a.B, b.B, t));
     }
 
     private static int Segment(double[] stops, double t)
