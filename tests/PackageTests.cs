@@ -115,8 +115,7 @@ internal static class PackageTests
                 "El instalador incluye el tema Stardew Valley completo para usarlo sin conexión");
             foreach (string sprite in new[] { "Abigail", "Emily", "Maru", "Shane", "Cat", "Dog", "Duck" })
                 Check(Resource(appAssembly, "Farm" + sprite + ".png").Length > 0, "El instalador incluye el sprite original de " + sprite);
-            foreach (string asset in new[] { "Lago.png", "Equipo.png", "TidusPaseo.png", "Yuna.gif", "Auron.gif",
-                "Rikku.gif", "Wakka.gif", "Kimahri.gif", "Lulu.gif" })
+            foreach (string asset in new[] { "Lago.png", "Equipo.png", "Reparto.png" })
                 Check(Resource(appAssembly, "Zanarkand." + asset).Length > 0, "El tema Final Fantasy X incluye " + asset);
             Check(((AssemblyProductAttribute)Attribute.GetCustomAttribute(appAssembly, typeof(AssemblyProductAttribute))).Product == "Drifft Analyzer" &&
                 ((AssemblyTitleAttribute)Attribute.GetCustomAttribute(appAssembly, typeof(AssemblyTitleAttribute))).Title == "Drifft Analyzer",

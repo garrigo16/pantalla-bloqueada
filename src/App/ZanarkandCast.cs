@@ -1,32 +1,99 @@
 using System;
-using System.Runtime.InteropServices;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Gdi = System.Drawing;
-using GdiImage = System.Drawing.Imaging;
 
 // Autor: Miquel Garrigo
 internal sealed class ZanarkandCast
 {
-    private readonly BitmapSource equipment = ZanarkandBackdrop.Load("Equipo.png");
-    private readonly Walker tidus = new Walker();
-    private readonly Actor[] actors =
+    private const int CellSize = 32, FrameCount = 13, LightLevels = 5;
+    private static readonly Brush Shadow = MakeShadow();
+    private static readonly CampMember[] Camp =
     {
-        new Actor("Yuna.gif", new Rect(1153.02, 674.13, 55.84, 50.87), new Rect(-76.93, -34.74, 198.53, 167.51), true),
-        new Actor("Auron.gif", new Rect(1349.17, 670.33, 94.1, 55.67), new Rect(-82.17, -37.11, 212.06, 139.17),
-            false, "M0,0 H61.16 V55.67 H0 Z"),
-        new Actor("Rikku.gif", new Rect(1074.04, 731.59, 52.42, 55.41), new Rect(-94.35, -50.92, 239.62, 142.27), true),
-        new Actor("Wakka.gif", new Rect(1426.01, 718.69, 61.31, 69.31), new Rect(-73.3, -23.99, 213.25, 126.62), false),
-        new Actor("Kimahri.gif", new Rect(1338.97, 745.17, 99.46, 84.83), new Rect(-89.22, -58.5, 263.27, 178.44), false),
-        new Actor("Lulu.gif", new Rect(1178.04, 765.11, 62.01, 64.89), new Rect(-76.43, -34.61, 230.72, 136.99), true)
+        new CampMember(7, 1190, 719, 2.12, true),   // Yuna
+        new CampMember(8, 1370, 720, 2.19, false),  // Auron
+        new CampMember(9, 1100, 778, 2.04, true),   // Rikku
+        new CampMember(10, 1459, 781, 2.19, false), // Wakka
+        new CampMember(11, 1376, 823, 2.46, false), // Kimahri
+        new CampMember(12, 1211, 822, 2.18, true)   // Lulu
     };
+    private readonly BitmapSource equipment = ZanarkandBackdrop.Load("Equipo.png");
+    private readonly DrawingGroup[,] sprites = LoadSprites();
+    private readonly Walker tidus = new Walker();
 
     internal void Draw(DrawingContext dc, double seconds)
     {
-        tidus.Draw(dc, seconds);
         dc.DrawImage(equipment, new Rect(990, 721, 50, 76));
-        foreach (var actor in actors) actor.Draw(dc, seconds);
+        tidus.Draw(dc, seconds, this);
+        foreach (var member in Camp)
+            DrawSprite(dc, member.Frame, member.Feet, member.Scale, member.Flip, seconds);
+    }
+
+    private void DrawSprite(DrawingContext dc, int frame, Point feet, double scale, bool flip, double seconds)
+    {
+        double dx = feet.X - 1286, dy = (feet.Y - 758) * 1.3;
+        double reach = Math.Max(0, 1 - Math.Sqrt(dx * dx + dy * dy) / 235);
+        double flame = 1.14 + .09 * Math.Sin(seconds * 3.7) + .04 * Math.Sin(seconds * 8.1);
+        double lighting = Math.Min(1, reach * flame) * (LightLevels - 1);
+        int light = (int)lighting;
+        double mix = lighting - light;
+
+        dc.DrawEllipse(Shadow, null, feet + new Vector(0, -.5), 6.3 * scale, 2 * scale);
+        dc.PushTransform(new MatrixTransform(flip ? -scale : scale, 0, 0, scale, feet.X, feet.Y));
+        dc.DrawDrawing(sprites[frame, light]);
+        if (mix > 0)
+        {
+            dc.PushOpacity(mix);
+            dc.DrawDrawing(sprites[frame, light + 1]);
+            dc.Pop();
+        }
+        dc.Pop();
+    }
+
+    private static DrawingGroup[,] LoadSprites()
+    {
+        var sheet = ZanarkandBackdrop.Load("Reparto.png");
+        if (sheet.PixelWidth != FrameCount * CellSize || sheet.PixelHeight != LightLevels * CellSize)
+            throw new InvalidDataException("La hoja de personajes de Zanarkand tiene un tamaño inesperado.");
+        var result = new DrawingGroup[FrameCount, LightLevels];
+        for (int light = 0; light < LightLevels; light++)
+        {
+            for (int pose = 0; pose < FrameCount; pose++)
+            {
+                var frame = new CroppedBitmap(sheet, new Int32Rect(pose * CellSize, light * CellSize, CellSize, CellSize));
+                frame.Freeze();
+                var drawing = new DrawingGroup();
+                RenderOptions.SetBitmapScalingMode(drawing, BitmapScalingMode.NearestNeighbor);
+                drawing.Children.Add(new ImageDrawing(frame, new Rect(-16, -28, CellSize, CellSize)));
+                drawing.Freeze();
+                result[pose, light] = drawing;
+            }
+        }
+        return result;
+    }
+
+    private static Brush MakeShadow()
+    {
+        var brush = new RadialGradientBrush(Color.FromArgb(150, 18, 12, 16), Colors.Transparent);
+        brush.Freeze();
+        return brush;
+    }
+
+    private struct CampMember
+    {
+        internal readonly int Frame;
+        internal readonly Point Feet;
+        internal readonly double Scale;
+        internal readonly bool Flip;
+
+        internal CampMember(int frame, double x, double y, double scale, bool flip)
+        {
+            Frame = frame;
+            Feet = new Point(x, y);
+            Scale = scale;
+            Flip = flip;
+        }
     }
 
     private sealed class Walker
@@ -45,28 +112,15 @@ internal sealed class ZanarkandCast
             new Point(1419, 730), new Point(1410, 748)
         };
         private static readonly int[] Footsteps = { 0, 1, 0, 2 };
-        private static readonly Brush Shadow = MakeShadow();
         private readonly double[] distances = new double[Route.Length];
-        private readonly DrawingGroup[] frames = new DrawingGroup[RestFrame + 1];
 
         internal Walker()
         {
             for (int i = 1; i < Route.Length; i++)
                 distances[i] = distances[i - 1] + (Route[i] - Route[i - 1]).Length;
-            var sheet = ZanarkandBackdrop.Load("TidusPaseo.png");
-            for (int i = 0; i < frames.Length; i++)
-            {
-                var frame = new CroppedBitmap(sheet, new Int32Rect(i * 32, 0, 32, 32));
-                frame.Freeze();
-                var drawing = new DrawingGroup { Opacity = .87 };
-                RenderOptions.SetBitmapScalingMode(drawing, BitmapScalingMode.NearestNeighbor);
-                drawing.Children.Add(new ImageDrawing(frame, new Rect(-16, -28, 32, 32)));
-                drawing.Freeze();
-                frames[i] = drawing;
-            }
         }
 
-        internal void Draw(DrawingContext dc, double seconds)
+        internal void Draw(DrawingContext dc, double seconds, ZanarkandCast cast)
         {
             double length = distances[distances.Length - 1], travel = length / Pace + PaceRamp;
             double t = seconds % (LookoutPause + CampPause + 2 * travel);
@@ -83,10 +137,7 @@ internal sealed class ZanarkandCast
             int step = Footsteps[(int)(walked / 5.2) % Footsteps.Length];
             int direction = climbing || down < 0 ? 3 : 0;
 
-            dc.DrawEllipse(Shadow, null, feet + new Vector(0, -.5), 5.5 * scale, 2 * scale);
-            dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, feet.X, feet.Y));
-            dc.DrawDrawing(frames[sitting ? RestFrame : direction + step]);
-            dc.Pop();
+            cast.DrawSprite(dc, sitting ? RestFrame : direction + step, feet, scale, false, seconds);
         }
 
         private static double WalkDistance(double elapsed, double travel, double length)
@@ -98,95 +149,5 @@ internal sealed class ZanarkandCast
             return Pace * (seconds - PaceRamp / 2);
         }
 
-        private static Brush MakeShadow()
-        {
-            var brush = new RadialGradientBrush(Color.FromArgb(155, 18, 12, 16), Colors.Transparent);
-            brush.Freeze();
-            return brush;
-        }
-    }
-
-    private sealed class Actor
-    {
-        private readonly BitmapSource[] frames;
-        private readonly double[] frameEnds;
-        private readonly Geometry clip;
-        private readonly MatrixTransform position;
-        private readonly Rect sprite;
-
-        internal Actor(string name, Rect bounds, Rect sprite, bool flip, string outline = null)
-        {
-            this.sprite = sprite;
-            clip = outline == null ? new RectangleGeometry(new Rect(0, 0, bounds.Width, bounds.Height)) : Geometry.Parse(outline);
-            clip.Freeze();
-            position = new MatrixTransform(flip ? -1 : 1, 0, 0, 1, flip ? bounds.Right : bounds.Left, bounds.Top);
-            position.Freeze();
-
-            using (var stream = ZanarkandBackdrop.Open(name))
-            using (var image = Gdi.Image.FromStream(stream))
-            {
-                var dimension = new GdiImage.FrameDimension(image.FrameDimensionsList[0]);
-                var delays = Array.Find(image.PropertyItems, property => property.Id == 0x5100);
-                frames = new BitmapSource[image.GetFrameCount(dimension)];
-                frameEnds = new double[frames.Length];
-                double time = 0;
-                for (int i = 0; i < frames.Length; i++)
-                {
-                    if (frames.Length > 1) image.SelectActiveFrame(dimension, i);
-                    frames[i] = ShadeFrame(image, .85f);
-                    int delay = delays != null && delays.Value.Length >= (i + 1) * 4 ? BitConverter.ToInt32(delays.Value, i * 4) : 10;
-                    time += Math.Max(2, delay) / 100.0;
-                    frameEnds[i] = time;
-                }
-            }
-        }
-
-        internal void Draw(DrawingContext dc, double seconds)
-        {
-            double time = seconds % frameEnds[frameEnds.Length - 1];
-            int frame = 0;
-            while (frame + 1 < frameEnds.Length && time >= frameEnds[frame]) frame++;
-
-            dc.PushTransform(position);
-            dc.PushClip(clip);
-            dc.DrawImage(frames[frame], sprite);
-            dc.Pop();
-            dc.Pop();
-        }
-
-        private static BitmapSource ShadeFrame(Gdi.Image image, float brightness)
-        {
-            var format = GdiImage.PixelFormat.Format32bppPArgb;
-            var bounds = new Gdi.Rectangle(0, 0, image.Width, image.Height);
-            using (var bitmap = new Gdi.Bitmap(bounds.Width, bounds.Height, format))
-            {
-                using (var graphics = Gdi.Graphics.FromImage(bitmap))
-                using (var shading = new GdiImage.ImageAttributes())
-                {
-                    graphics.CompositingMode = Gdi.Drawing2D.CompositingMode.SourceCopy;
-                    shading.SetColorMatrix(new GdiImage.ColorMatrix(new[]
-                    {
-                        new[] { brightness * .84f, .07f, .05f, 0, 0 },
-                        new[] { .12f, brightness * .84f, .09f, 0, 0 },
-                        new[] { .03f, .02f, brightness * .83f, 0, 0 },
-                        new[] { 0f, 0f, 0f, 1f, 0f },
-                        new[] { 0f, 0f, 0f, 0f, 1f }
-                    }));
-                    graphics.DrawImage(image, bounds, 0, 0, bounds.Width, bounds.Height, Gdi.GraphicsUnit.Pixel, shading);
-                }
-
-                var data = bitmap.LockBits(bounds, GdiImage.ImageLockMode.ReadOnly, format);
-                try
-                {
-                    var pixels = new byte[data.Stride * bounds.Height];
-                    Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
-                    var frame = BitmapSource.Create(bounds.Width, bounds.Height, 96, 96,
-                        PixelFormats.Pbgra32, null, pixels, data.Stride);
-                    frame.Freeze();
-                    return frame;
-                }
-                finally { bitmap.UnlockBits(data); }
-            }
-        }
     }
 }
